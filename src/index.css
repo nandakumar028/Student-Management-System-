@@ -1,0 +1,33 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 222.2 47.4% 11.2%;
+    --card: 0 0% 100%;
+    --primary: 222.2 47.4% 11.2%;
+    --primary-foreground: 210 40% 98%;
+    --secondary: 210 40% 96.1%;
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 46.9%;
+    --accent: 210 40% 96.1%;
+    --accent-foreground: 222.2 47.4% 11.2%;
+    --border: 214.3 31.8% 91.4%;
+    --input: 214.3 31.8% 91.4%;
+    --ring: 222.2 84% 4.9%;
+    --sidebar: 0 0% 99%;
+    --radius: 0.625rem;
+  }
+  * { box-sizing: border-box; border-color: hsl(var(--border)); }
+  body { background: hsl(var(--background)); color: hsl(var(--foreground)); margin: 0; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+  button, input { font: inherit; }
+  ::selection { background: hsl(var(--muted)); }
+}
+
+@layer components {
+  .side-link { display: flex; width: 100%; align-items: center; gap: 0.625rem; border-radius: calc(var(--radius) - 4px); padding: 0.5rem 0.625rem; text-align: left; font-size: 13px; color: hsl(var(--muted-foreground)); transition: color 150ms, background-color 150ms; }
+  .side-link:hover { background-color: hsl(var(--accent)); color: hsl(var(--foreground)); }
+}
