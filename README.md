@@ -1,4 +1,4 @@
-# Campusly Student Management
+# academic Information System
 
 A responsive React dashboard for a student management application. The current first stage includes the overview dashboard and navigation placeholders for Students, Marks & Results, Attendance, and CGPA Calculator.
 
