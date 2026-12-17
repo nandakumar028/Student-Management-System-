@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 # Academic Information Systems
+=======
+# academic Information System
+>>>>>>> 6af92cb57fc9a6938b37a496a054ee65a21f65dd
 
 A responsive student-management dashboard built with React, Vite, and a Node.js API backed by Supabase PostgreSQL.
 
