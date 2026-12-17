@@ -97,6 +97,7 @@ app.get('/api/students', requireAdmin, async (_req, res) => {
       status,
       attendance,
       marks,
+      assessment_breakdown AS "assessmentBreakdown",
       details
     FROM public.students
     ORDER BY name, roll_number
@@ -139,9 +140,9 @@ app.post('/api/students', requireAdmin, async (req, res) => {
   try {
     const { rows } = await pool.query(`
       INSERT INTO public.students (
-        roll_number, name, initials, course, year, status, attendance, marks, details
+        roll_number, name, initials, course, year, status, attendance, marks, assessment_breakdown, details
       )
-      VALUES ($1, $2, $3, $4, 'Year 3', 'Active', 84, '[]'::jsonb, $5::jsonb)
+      VALUES ($1, $2, $3, $4, 'Year 3', 'Active', 84, '[]'::jsonb, '[]'::jsonb, $5::jsonb)
       RETURNING
         roll_number AS id,
         roll_number AS "rollNumber",
@@ -152,6 +153,7 @@ app.post('/api/students', requireAdmin, async (req, res) => {
         status,
         attendance,
         marks,
+        assessment_breakdown AS "assessmentBreakdown",
         details
     `, [rollNumber, name, initials, course, details])
     res.status(201).json(rows[0])
