@@ -1,10 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Activity, ArrowLeft, Bell, BookOpen, CalendarDays, ChevronsUpDown, CircleHelp, Command, GraduationCap, LayoutDashboard, LogOut, Menu, MoreHorizontal, Plus, Search, Settings, Sparkles, Users, X } from 'lucide-react'
+import { Activity, ArrowLeft, BookOpen, CalendarDays, CircleHelp, Command, GraduationCap, LayoutDashboard, Menu, MoreHorizontal, Search, Settings, Sparkles, Users, X } from 'lucide-react'
 import { calculateAverage, getNumericMarks, getStudentAverage } from './utils/studentMetrics.js'
 import { filterStudents } from './utils/filterStudents.js'
-import { createStudent as saveStudent, fetchStudents } from './services/studentApi.js'
-import { isSupabaseConfigured, supabase } from './services/supabaseClient.js'
 
 const navItems = [
   { name: 'Overview', icon: LayoutDashboard },
@@ -23,12 +21,12 @@ function Sidebar({ page, setPage, open, setOpen }) {
     <button aria-label="Close navigation" onClick={() => setOpen(false)} className={`fixed inset-0 z-30 bg-black/35 transition-opacity lg:hidden ${open ? 'opacity-100' : 'pointer-events-none opacity-0'}`}/>
     <aside className={`fixed inset-y-0 left-0 z-40 flex w-[260px] flex-col border-r bg-sidebar px-3 py-4 transition-transform lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
       <div className="flex items-center justify-between"><Brand/><button aria-label="Close navigation" onClick={() => setOpen(false)} className="rounded-md p-2 text-muted-foreground hover:bg-accent lg:hidden"><X size={16}/></button></div>
-      <button className="mt-5 flex w-full items-center gap-2 rounded-lg border bg-background px-2.5 py-2 text-left text-sm shadow-sm hover:bg-accent"><span className="grid size-7 place-items-center rounded-md border bg-muted text-primary"><GraduationCap size={15}/></span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold">BCA · Year 3</span><span className="block text-[10px] text-muted-foreground">55 students</span></span><ChevronsUpDown size={14} className="text-muted-foreground"/></button>
+      <div className="mt-5 rounded-lg border bg-background px-3 py-2.5"><p className="text-xs font-semibold">Static preview</p><p className="mt-1 text-[10px] text-muted-foreground">No records loaded</p></div>
       <div className="mt-7 px-2 text-[11px] font-medium text-muted-foreground">Platform</div>
       <nav className="mt-2 space-y-1">{navItems.map(({ name, icon: Icon }) => <button key={name} onClick={() => { setPage(name); setOpen(false) }} className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[13px] transition-colors ${page === name ? 'bg-accent font-medium text-accent-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground'}`}><Icon size={16}/>{name}</button>)}</nav>
       <div className="mt-7 px-2 text-[11px] font-medium text-muted-foreground">Support</div>
       <div className="mt-2 space-y-1"><button className="side-link"><CircleHelp size={16}/> Help center</button><button className="side-link"><Settings size={16}/> Settings</button></div>
-      <div className="mt-auto border-t pt-3"><button className="flex w-full items-center gap-2.5 rounded-md p-2 text-left hover:bg-accent"><div className="grid size-8 place-items-center rounded-full bg-muted text-xs font-semibold">AJ</div><span className="min-w-0 flex-1"><span className="block text-xs font-medium">Alex Johnson</span><span className="block text-[10px] text-muted-foreground">Administrator</span></span><MoreHorizontal size={16} className="text-muted-foreground"/></button></div>
+      <div className="mt-auto border-t px-2 pt-3 text-[10px] text-muted-foreground">No login or saved data</div>
     </aside>
   </>
 }
@@ -46,7 +44,7 @@ function StudentTable({ students, search, onOpenStudent }) {
         <div>
           <h2 className="text-sm font-semibold">Students</h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            BCA Year 3 roster from the supplied class list.
+            Student records are unavailable in static-only mode.
           </p>
         </div>
       </div>
@@ -85,7 +83,7 @@ function StudentTable({ students, search, onOpenStudent }) {
             {shown.length === 0 && (
               <tr>
                 <td colSpan="5" className="py-10 text-center text-xs text-muted-foreground">
-                  No students match your search.
+                  No student records are loaded.
                 </td>
               </tr>
             )}
@@ -100,18 +98,21 @@ function StudentTable({ students, search, onOpenStudent }) {
   )
 }
 
-function Dashboard({ students, search, onAdd, onViewStudents, onOpenStudent, attendanceAverage }) {
+function Dashboard({ students, search, onViewStudents, onOpenStudent }) {
   const recentStudents = filterStudents(students, search).slice(0, 5)
-  const avgMarks = calculateAverage(students.flatMap(getNumericMarks))
+  const marks = students.flatMap(getNumericMarks)
+  const attendance = students.map(student => student.attendance).filter(Number.isFinite)
+  const avgMarks = marks.length ? calculateAverage(marks) : null
+  const attendanceAverage = attendance.length ? calculateAverage(attendance) : null
   const chartData = semesterNames.map((semester, index) => {
     const values = students.flatMap(student => student.marks.filter(mark => mark.semester === index + 1).map(mark => Number(mark.score)).filter(Number.isFinite))
-    return { semester: semester.replace('Semester ', 'Sem '), marks: Number(calculateAverage(values).toFixed(1)), attendance: Number((attendanceAverage - 3 + index * 1.3).toFixed(1)) }
+    return { semester: semester.replace('Semester ', 'Sem '), marks: values.length ? Number(calculateAverage(values).toFixed(1)) : null }
   })
   return <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-5 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center"><div><h1 className="text-2xl font-semibold tracking-tight">Overview</h1><p className="mt-1 text-sm text-muted-foreground">BCA Year 3 · Sample academic records</p></div><button onClick={onAdd} className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary px-3.5 text-xs font-medium text-primary-foreground shadow-sm hover:opacity-90"><Plus size={15}/> Add student</button></div>
-    <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><Metric title="Total students" value={students.length.toLocaleString()} note="From the supplied class roster" icon={Users}/><Metric title="Active students" value={students.filter(s => s.status === 'Active').length.toLocaleString()} note="BCA Year 3 cohort" icon={GraduationCap}/><Metric title="Average attendance" value={`${attendanceAverage.toFixed(1)}%`} note="Demo values · not in the PDFs" icon={CalendarDays}/><Metric title="Average marks" value={`${avgMarks.toFixed(1)}%`} note="Across recorded semester marks" icon={Activity}/></section>
-    <section className="rounded-xl border bg-card shadow-sm"><div className="flex flex-col gap-1 border-b p-5 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="text-sm font-semibold">Academic overview</h2><p className="mt-1 text-xs text-muted-foreground">Class average by semester and demo attendance trend</p></div><span className="mt-2 self-start rounded-md border px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground sm:mt-0">Semester I–IV</span></div><div className="flex items-center gap-5 px-5 pt-4 text-xs text-muted-foreground"><span className="flex items-center gap-2"><i className="size-2 rounded-full bg-primary"/>Average marks</span><span className="flex items-center gap-2"><i className="size-2 rounded-full bg-sky-500"/>Demo attendance</span></div><div className="h-[260px] w-full p-2 pr-4 sm:h-[310px] sm:p-5"><ResponsiveContainer width="100%" height="100%"><AreaChart data={chartData} margin={{ top: 8, right: 6, left: -18, bottom: 0 }}><defs><linearGradient id="marksFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity={0.16}/><stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity={0}/></linearGradient><linearGradient id="attendanceFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#0ea5e9" stopOpacity={0.13}/><stop offset="100%" stopColor="#0ea5e9" stopOpacity={0}/></linearGradient></defs><CartesianGrid stroke="hsl(var(--border))" strokeDasharray="3 5" vertical={false}/><XAxis dataKey="semester" axisLine={false} tickLine={false} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}/><YAxis axisLine={false} tickLine={false} domain={[0,100]} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}/><Tooltip contentStyle={{ borderRadius: 9, border: '1px solid hsl(var(--border))', fontSize: 12 }}/><Area type="monotone" dataKey="marks" name="Average marks" stroke="hsl(var(--primary))" strokeWidth={2} fill="url(#marksFill)"/><Area type="monotone" dataKey="attendance" name="Demo attendance" stroke="#0ea5e9" strokeWidth={2} fill="url(#attendanceFill)"/></AreaChart></ResponsiveContainer></div></section>
-    <div className="flex items-center justify-between"><div><h2 className="text-sm font-semibold">Recent students</h2><p className="mt-1 text-xs text-muted-foreground">A quick look at the supplied BCA cohort.</p></div><button onClick={onViewStudents} className="text-xs font-medium text-primary hover:underline">View all students →</button></div>
+    <div><h1 className="text-2xl font-semibold tracking-tight">Overview</h1><p className="mt-1 text-sm text-muted-foreground">Static frontend preview · no student data is loaded</p></div>
+    <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><Metric title="Total students" value={students.length.toLocaleString()} note="No records loaded" icon={Users}/><Metric title="Active students" value={students.filter(s => s.status === 'Active').length.toLocaleString()} note="No records loaded" icon={GraduationCap}/><Metric title="Average attendance" value={attendanceAverage === null ? '—' : `${attendanceAverage.toFixed(1)}%`} note="No records loaded" icon={CalendarDays}/><Metric title="Average marks" value={avgMarks === null ? '—' : `${avgMarks.toFixed(1)}%`} note="No records loaded" icon={Activity}/></section>
+    <section className="rounded-xl border bg-card shadow-sm"><div className="flex flex-col gap-1 border-b p-5 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="text-sm font-semibold">Academic overview</h2><p className="mt-1 text-xs text-muted-foreground">Charts appear when records are available.</p></div><span className="mt-2 self-start rounded-md border px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground sm:mt-0">Semester I–IV</span></div>{students.length ? <div className="flex items-center gap-5 px-5 pt-4 text-xs text-muted-foreground"><span className="flex items-center gap-2"><i className="size-2 rounded-full bg-primary"/>Average marks</span></div> : null}<div className="h-[260px] w-full p-2 pr-4 sm:h-[310px] sm:p-5">{students.length ? <ResponsiveContainer width="100%" height="100%"><AreaChart data={chartData} margin={{ top: 8, right: 6, left: -18, bottom: 0 }}><defs><linearGradient id="marksFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity={0.16}/><stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity={0}/></linearGradient></defs><CartesianGrid stroke="hsl(var(--border))" strokeDasharray="3 5" vertical={false}/><XAxis dataKey="semester" axisLine={false} tickLine={false} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}/><YAxis axisLine={false} tickLine={false} domain={[0,100]} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}/><Tooltip contentStyle={{ borderRadius: 9, border: '1px solid hsl(var(--border))', fontSize: 12 }}/><Area type="monotone" dataKey="marks" name="Average marks" stroke="hsl(var(--primary))" strokeWidth={2} fill="url(#marksFill)"/></AreaChart></ResponsiveContainer> : <div className="grid h-full place-items-center text-sm text-muted-foreground">No student data available.</div>}</div></section>
+    <div className="flex items-center justify-between"><div><h2 className="text-sm font-semibold">Students</h2><p className="mt-1 text-xs text-muted-foreground">No records are loaded in this static version.</p></div><button onClick={onViewStudents} className="text-xs font-medium text-primary hover:underline">View all students →</button></div>
     <StudentTable students={recentStudents} search="" onOpenStudent={onOpenStudent}/>
   </div>
 }
@@ -222,7 +223,7 @@ function MarksPage({ students, search }) {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Marks & Results</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Marks transcribed from the supplied BCA result sheet.
+          No student records are loaded in this static-only version.
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -298,7 +299,7 @@ function MarksPage({ students, search }) {
                     colSpan={subjects.length + 2}
                     className="py-10 text-center text-xs text-muted-foreground"
                   >
-                    No students match your search.
+                    No student records are loaded.
                   </td>
                 </tr>
               )}
@@ -310,29 +311,30 @@ function MarksPage({ students, search }) {
   )
 }
 
-function AttendancePage({ students, attendanceFor, search }) {
+function AttendancePage({ students, search }) {
   const shown = filterStudents(students, search)
-  const averageAttendance = calculateAverage(students.map(attendanceFor))
+  const attendance = students.map(student => student.attendance).filter(Number.isFinite)
+  const averageAttendance = attendance.length ? calculateAverage(attendance) : null
 
   return (
     <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-5 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Attendance</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Demo attendance values for layout preview; the PDFs do not contain attendance records.
+          No student records are loaded in this static-only version.
         </p>
       </div>
       <Metric
-        title="Demo class attendance"
-        value={`${averageAttendance.toFixed(1)}%`}
-        note="Synthetic values for demonstration only"
+        title="Class attendance"
+        value={averageAttendance === null ? '—' : `${averageAttendance.toFixed(1)}%`}
+        note="No records loaded"
         icon={CalendarDays}
       />
       <section className="overflow-hidden rounded-xl border bg-card shadow-sm">
         <div className="border-b p-5">
           <h2 className="text-sm font-semibold">Student attendance</h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            Replace these demo values with verified attendance before use.
+            Attendance records are unavailable in static-only mode.
           </p>
         </div>
         <div className="overflow-x-auto">
@@ -347,7 +349,7 @@ function AttendancePage({ students, attendanceFor, search }) {
             </thead>
             <tbody>
               {shown.map(student => {
-                const value = attendanceFor(student)
+                const value = Number.isFinite(student.attendance) ? student.attendance : null
 
                 return (
                   <tr key={student.id} className="border-b last:border-0">
@@ -355,12 +357,12 @@ function AttendancePage({ students, attendanceFor, search }) {
                     <td className="px-4 py-3 font-mono text-[10px] text-muted-foreground">
                       {student.id}
                     </td>
-                    <td className="px-4 py-3 text-xs">{value}%</td>
+                    <td className="px-4 py-3 text-xs">{value === null ? '—' : `${value}%`}</td>
                     <td className="px-4 py-3">
                       <div className="h-2 w-32 overflow-hidden rounded-full bg-muted">
                         <div
                           className="h-full rounded-full bg-primary"
-                          style={{ width: `${value}%` }}
+                          style={{ width: `${value ?? 0}%` }}
                         />
                       </div>
                     </td>
@@ -369,8 +371,8 @@ function AttendancePage({ students, attendanceFor, search }) {
               })}
               {shown.length === 0 && (
                 <tr>
-                  <td colSpan="4" className="py-10 text-center text-xs text-muted-foreground">
-                    No students match your search.
+                  <td colSpan={4} className="py-10 text-center text-xs text-muted-foreground">
+                    No student records are loaded.
                   </td>
                 </tr>
               )}
@@ -386,216 +388,22 @@ function CgpaPage() {
   return <div className="grid min-h-[70vh] place-items-center px-6"><div className="max-w-md rounded-xl border bg-card p-6 text-center shadow-sm"><div className="mx-auto mb-4 grid size-12 place-items-center rounded-xl bg-muted text-primary"><Activity size={20}/></div><h1 className="text-xl font-semibold">CGPA Calculator</h1><p className="mt-2 text-sm leading-relaxed text-muted-foreground">The supplied sheet has marks, but no credit values or official grade-point rules. CGPA would be an estimate without those details.</p><p className="mt-4 rounded-md bg-muted p-3 text-xs text-muted-foreground">Marks & Results shows the recorded scores by semester. Add your institution’s credit and grade scale to calculate an accurate CGPA.</p></div></div>
 }
 
-function AddStudentDialog({ onClose, onCreate }) {
-  const [form, setForm] = useState({ rollNumber: '', name: '', email: '', course: 'BCA' })
-  const [error, setError] = useState('')
-  const update = key => event => setForm({ ...form, [key]: event.target.value })
-  async function submit(event) {
-    event.preventDefault()
-    setError('')
-
-    try {
-      const message = await onCreate(form)
-      if (message) {
-        setError(message)
-        return
-      }
-
-      onClose()
-    } catch (error) {
-      setError(error.message)
-    }
-  }
-  return <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onMouseDown={onClose}><form onSubmit={submit} onMouseDown={e=>e.stopPropagation()} className="w-full max-w-md rounded-xl border bg-card p-6 shadow-xl"><div className="flex items-start justify-between"><div><h2 className="text-lg font-semibold">Add a student</h2><p className="mt-1 text-xs text-muted-foreground">Enter the roll number to use as the student ID.</p></div><button type="button" aria-label="Close dialog" onClick={onClose} className="rounded-md p-1.5 text-muted-foreground hover:bg-accent"><X size={17}/></button></div><div className="mt-5 space-y-3">{[['rollNumber','Roll number / Student ID','e.g. 212402840'],['name','Full name','e.g. Priya Kumar'],['email','Email address','student@campus.edu'],['course','Course','BCA']].map(([key,label,placeholder])=><label key={key} className="block text-xs font-medium">{label}<input required type={key==='email'?'email':'text'} value={form[key]} onChange={update(key)} placeholder={placeholder} className="mt-1.5 h-9 w-full rounded-md border bg-background px-3 text-xs outline-none focus:ring-2 focus:ring-ring"/></label>)}</div>{error&&<p role="alert" className="mt-3 text-xs text-red-600">{error}</p>}<div className="mt-6 flex justify-end gap-2"><button type="button" onClick={onClose} className="h-9 rounded-md border px-3 text-xs font-medium hover:bg-accent">Cancel</button><button type="submit" className="h-9 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground">Create student</button></div></form></div>
-}
-
-function SignInPage({ configured, error, onSignIn }) {
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [message, setMessage] = useState('')
-  const [submitting, setSubmitting] = useState(false)
-
-  async function submit(event) {
-    event.preventDefault()
-    setMessage('')
-    setSubmitting(true)
-
-    try {
-      await onSignIn(email, password)
-    } catch (signInError) {
-      setMessage(signInError.message)
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  return (
-    <main className="grid min-h-screen place-items-center bg-background px-4 text-foreground">
-      <form onSubmit={submit} className="w-full max-w-sm rounded-xl border bg-card p-6 shadow-sm">
-        <div className="mb-6 flex items-center gap-3">
-          <span className="grid size-10 place-items-center rounded-lg bg-primary text-primary-foreground">
-            <GraduationCap size={20} />
-          </span>
-          <div>
-            <h1 className="text-base font-semibold">Academic Information Systems</h1>
-            <p className="mt-1 text-xs text-muted-foreground">Sign in to manage student records</p>
-          </div>
-        </div>
-        {!configured && (
-          <p role="alert" className="mb-4 rounded-md bg-amber-50 p-3 text-xs text-amber-800">
-            Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in .env.local to enable sign-in.
-          </p>
-        )}
-        {(message || error) && (
-          <p role="alert" className="mb-4 text-xs text-red-600">{message || error}</p>
-        )}
-        <label className="block text-xs font-medium">
-          Email
-          <input
-            type="email"
-            autoComplete="username"
-            required
-            value={email}
-            onChange={event => setEmail(event.target.value)}
-            className="mt-1.5 h-9 w-full rounded-md border bg-background px-3 text-xs outline-none focus:ring-2 focus:ring-ring"
-          />
-        </label>
-        <label className="mt-4 block text-xs font-medium">
-          Password
-          <input
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={event => setPassword(event.target.value)}
-            className="mt-1.5 h-9 w-full rounded-md border bg-background px-3 text-xs outline-none focus:ring-2 focus:ring-ring"
-          />
-        </label>
-        <button
-          type="submit"
-          disabled={!configured || submitting}
-          className="mt-6 h-9 w-full rounded-md bg-primary text-xs font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {submitting ? 'Signing in…' : 'Sign in'}
-        </button>
-      </form>
-    </main>
-  )
-}
-
 export default function App() {
-  const [page,setPage]=useState('Overview')
-  const [sidebarOpen,setSidebarOpen]=useState(false)
-  const [search,setSearch]=useState('')
-  const [addOpen,setAddOpen]=useState(false)
-  const [selectedStudentId,setSelectedStudentId]=useState(null)
-  const [students,setStudents]=useState([])
-  const [session,setSession]=useState(null)
-  const [authLoading,setAuthLoading]=useState(true)
-  const [authError,setAuthError]=useState('')
-  const [dataLoading,setDataLoading]=useState(false)
-  const [dataError,setDataError]=useState('')
-  const [reloadCount,setReloadCount]=useState(0)
-  const attendanceFor=student=>student.attendance??84
-  const attendanceAverage=calculateAverage(students.map(attendanceFor))
+  const [page, setPage] = useState('Overview')
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [search, setSearch] = useState('')
+  const [selectedStudentId, setSelectedStudentId] = useState(null)
+  const students = []
 
-  useEffect(() => {
-    if (!isSupabaseConfigured) {
-      setAuthLoading(false)
-      return undefined
-    }
-
-    let active = true
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (active) {
-        setSession(nextSession)
-        setAuthError('')
-        setAuthLoading(false)
-      }
-    })
-
-    supabase.auth.getSession().then(({ data, error }) => {
-      if (!active) {
-        return
-      }
-
-      if (error) {
-        setAuthError(error.message)
-      }
-
-      setSession(data.session)
-      setAuthLoading(false)
-    }).catch(error => {
-      if (active) {
-        setAuthError(error.message)
-        setAuthLoading(false)
-      }
-    })
-
-    return () => {
-      active = false
-      subscription.unsubscribe()
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!session?.access_token) {
-      setStudents([])
-      setDataLoading(false)
-      setDataError('')
-      return undefined
-    }
-
-    let active = true
-    setDataLoading(true)
-    setDataError('')
-
-    fetchStudents(session.access_token)
-      .then(records => {
-        if (active) {
-          setStudents(records)
-        }
-      })
-      .catch(error => {
-        if (active) {
-          setDataError(error.message)
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setDataLoading(false)
-        }
-      })
-
-    return () => {
-      active = false
-    }
-  }, [session?.access_token, reloadCount])
-
-  async function signIn(email, password) {
-    if (!supabase) {
-      throw new Error('Supabase is not configured.')
-    }
-
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
-    if (error) {
-      throw error
-    }
+  function openStudent(student) {
+    setSelectedStudentId(student.id)
+    setPage('Student details')
   }
 
-  async function signOut() {
-    if (!supabase) {
-      return
-    }
-
-    const { error } = await supabase.auth.signOut()
-    if (error) {
-      setAuthError(error.message)
-    }
+  function backToStudents() {
+    setPage('Students')
   }
 
-  function openStudent(student){setSelectedStudentId(student.id);setPage('Student details')}
-  function backToStudents(){setPage('Students')}
   function handleSearchChange(event) {
     const query = event.target.value
     setSearch(query)
@@ -604,45 +412,44 @@ export default function App() {
       setPage('Students')
     }
   }
-  const pageContent=useMemo(()=>{
-    if(page==='Overview')return <Dashboard students={students} search={search} attendanceAverage={attendanceAverage} onAdd={()=>setAddOpen(true)} onViewStudents={()=>setPage('Students')} onOpenStudent={openStudent}/>
-    if(page==='Students')return <div className="mx-auto w-full max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8"><div className="mb-5"><h1 className="text-2xl font-semibold tracking-tight">Students</h1><p className="mt-1 text-sm text-muted-foreground">All {students.length} students in the BCA Year 3 roster. Select a name to view the full profile.</p></div><StudentTable students={students} search={search} onOpenStudent={openStudent}/></div>
-    if(page==='Student details') { const student=students.find(item=>item.id===selectedStudentId); return student?<StudentProfile student={student} onBack={backToStudents}/>:<div className="p-8 text-sm text-muted-foreground">Student not found. <button onClick={backToStudents} className="underline">Return to students</button></div> }
-    if(page==='Marks & Results')return <MarksPage students={students} search={search}/>
-    if(page==='Attendance')return <AttendancePage students={students} attendanceFor={attendanceFor} search={search}/>
-    return <CgpaPage/>
-  },[page,students,search,attendanceAverage,selectedStudentId])
-  async function createStudent(form) {
-    if (!session?.access_token) {
-      throw new Error('Your session expired. Sign in again to add a student.')
-    }
-
-    const student = await saveStudent(session.access_token, form)
-    setStudents(current => [student, ...current])
-    return ''
-  }
-
-  if (authLoading) {
-    return <div className="grid min-h-screen place-items-center text-sm text-muted-foreground">Checking sign-in…</div>
-  }
-
-  if (!session) {
-    return (
-      <SignInPage
-        configured={isSupabaseConfigured}
-        error={authError}
-        onSignIn={signIn}
+  let pageContent
+  if (page === 'Overview') {
+    pageContent = (
+      <Dashboard
+        students={students}
+        search={search}
+        onViewStudents={() => setPage('Students')}
+        onOpenStudent={openStudent}
       />
     )
-  }
-
-  if (dataLoading) {
-    return <div className="grid min-h-screen place-items-center text-sm text-muted-foreground">Loading student records…</div>
+  } else if (page === 'Students') {
+    pageContent = (
+      <div className="mx-auto w-full max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <div className="mb-5">
+          <h1 className="text-2xl font-semibold tracking-tight">Students</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            No student records are loaded in this static-only version.
+          </p>
+        </div>
+        <StudentTable students={students} search={search} onOpenStudent={openStudent}/>
+      </div>
+    )
+  } else if (page === 'Student details') {
+    const student = students.find(item => item.id === selectedStudentId)
+    pageContent = student
+      ? <StudentProfile student={student} onBack={backToStudents}/>
+      : <div className="p-8 text-sm text-muted-foreground">No student records are loaded.</div>
+  } else if (page === 'Marks & Results') {
+    pageContent = <MarksPage students={students} search={search}/>
+  } else if (page === 'Attendance') {
+    pageContent = <AttendancePage students={students} search={search}/>
+  } else {
+    pageContent = <CgpaPage/>
   }
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <Sidebar page={page} setPage={setPage} open={sidebarOpen} setOpen={setSidebarOpen} />
+      <Sidebar page={page} setPage={setPage} open={sidebarOpen} setOpen={setSidebarOpen}/>
       <main className="min-h-screen lg:pl-[260px]">
         <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b bg-background/95 px-4 backdrop-blur sm:px-6">
           <div className="flex items-center gap-3">
@@ -659,7 +466,7 @@ export default function App() {
             <span className="hidden text-muted-foreground sm:inline">/</span>
             <span className="text-xs font-medium">{page}</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
             <label className="flex h-8 w-28 items-center gap-2 rounded-md border px-2.5 sm:w-44 md:w-52">
               <Search size={13} className="text-muted-foreground" />
               <input
@@ -673,44 +480,14 @@ export default function App() {
                 <Command size={9} />
               </kbd>
             </label>
-            <button
-              aria-label="Notifications"
-              className="relative rounded-md p-2 text-muted-foreground hover:bg-accent"
-            >
-              <Bell size={16} />
-              <i className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-primary" />
-            </button>
-            <button
-              type="button"
-              onClick={signOut}
-              aria-label="Sign out"
-              className="rounded-md p-2 text-muted-foreground hover:bg-accent"
-            >
-              <LogOut size={16} />
-            </button>
-            <div className="mx-1 h-5 w-px bg-border" />
-            <div className="grid size-7 place-items-center rounded-full bg-muted text-[10px] font-semibold">
-              AJ
-            </div>
+            <span className="text-[10px] font-medium text-muted-foreground">Static preview</span>
           </div>
         </header>
-        {dataError && (
-          <div role="alert" className="mx-4 mt-4 flex items-center justify-between gap-3 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 sm:mx-6">
-            <span>{dataError}</span>
-            <button
-              type="button"
-              onClick={() => setReloadCount(count => count + 1)}
-              className="shrink-0 font-semibold underline"
-            >
-              Retry
-            </button>
-          </div>
-        )}
+        <div role="status" className="mx-4 mt-4 rounded-md border bg-muted/40 px-4 py-3 text-xs text-muted-foreground sm:mx-6">
+          Static-only mode: no login, backend, database, or saved student records.
+        </div>
         {pageContent}
       </main>
-      {addOpen && (
-        <AddStudentDialog onClose={() => setAddOpen(false)} onCreate={createStudent} />
-      )}
     </div>
   )
 }
