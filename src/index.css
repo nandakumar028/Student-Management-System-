@@ -223,3 +223,90 @@ tbody tr:hover { background: #f6fafb; }
   .stats { gap: 9px; }
   .form-grid, .details { grid-template-columns: 1fr; }
 }
+
+.db-panel .panel-head { padding: 0 0 16px; }
+.db-panel h2 { display: flex; align-items: center; gap: 9px; }
+.db-choice { margin-top: 18px; padding: 16px; border: 1px solid #dbe4ea; border-radius: 12px; }
+.db-choice p { margin: 0 0 12px; }
+.db-choice .consent { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+
+/* Inset dashboard layout */
+:root { color: #18181b; background: #f4f4f5; }
+.shell { background: #f4f4f5; }
+.sidebar, .shell.collapsed .sidebar {
+  background: #f4f4f5; color: #27272a; border: 0;
+}
+.sidebar { padding: 24px 14px 16px; width: 250px; }
+.brand { padding: 0 8px 24px; color: #18181b; }
+.brand > span { background: #18181b; border-radius: 11px; box-shadow: none; }
+.brand small, .workspace-text small { color: #71717a; }
+.nav-label { color: #71717a; font-size: 11px; letter-spacing: .7px; }
+.nav { color: #52525b; font-weight: 550; border-radius: 8px; }
+.nav:hover { background: #e4e4e7; color: #18181b; }
+.nav.active { background: #e4e4e7; color: #18181b; box-shadow: none; font-weight: 650; }
+.workspace-tools, .workspace-card { border-color: #dedee2; }
+.workspace-tools summary { color: #52525b; }
+.workspace-avatar { background: #e4e4e7; border-color: #d4d4d8; color: #3f3f46; }
+.workspace-text b { color: #27272a; }
+main {
+  margin: 10px 10px 10px 260px; min-height: calc(100vh - 20px);
+  background: #fff; border: 1px solid #e4e4e7; border-radius: 14px;
+  box-shadow: 0 1px 3px #18181b0d;
+}
+.shell.collapsed main { margin-left: 74px; }
+.topbar { height: 58px; border-color: #e4e4e7; border-radius: 14px 14px 0 0; padding-inline: 24px; }
+.crumb, .crumb b { color: #52525b; }
+.crumb b { color: #18181b; }
+.search { background: #fff; border-color: #e4e4e7; color: #71717a; }
+.content { padding: 26px; gap: 20px; }
+.page-head h1, h2, .stat strong { color: #18181b; }
+.page-head h1 { font-size: clamp(26px, 2.5vw, 34px); letter-spacing: -1.3px; }
+.eyebrow { color: #71717a; letter-spacing: 1.1px; }
+.page-head p, .panel-head p, .muted { color: #71717a; }
+.stat, .panel { border-color: #e4e4e7; border-radius: 12px; box-shadow: 0 1px 3px #18181b0a; }
+.stat { min-height: 142px; padding: 18px; }
+.stat-title { color: #52525b; font-weight: 550; }
+.stat strong { font-size: 30px; }
+.stat .metric-icon, .stat:nth-child(n) .metric-icon {
+  color: #52525b; background: #f4f4f5; border: 1px solid #e4e4e7;
+  border-radius: 9px;
+}
+.stat small { color: #71717a; }
+.panel-head { border-color: #e4e4e7; }
+.chart-panel .panel-head { padding-bottom: 10px; }
+.segmented { background: #f4f4f5; border-color: #e4e4e7; }
+.segmented button { color: #52525b; }
+.segmented button.selected { color: #18181b; }
+.primary { background: #18181b; border-color: #18181b; }
+.primary:hover { background: #3f3f46; }
+.secondary { border-color: #e4e4e7; color: #3f3f46; }
+th { background: #fafafa; color: #52525b; }
+th, td { border-color: #ededf0; }
+.dashboard-table-head, .dashboard-tabs, .table-pagination {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.dashboard-table-head { padding: 20px 22px 12px; }
+.dashboard-table-head p, .table-pagination { color: #71717a; font-size: 13px; }
+.dashboard-table-head p { margin-top: 3px; }
+.dashboard-tabs { padding: 0 22px 14px; }
+.sort-control { display: flex; align-items: center; gap: 8px; color: #52525b; font-size: 12px; }
+.sort-control select {
+  border: 1px solid #e4e4e7; border-radius: 8px; background: #fff;
+  color: #27272a; padding: 7px 9px;
+}
+.table-pagination { padding: 13px 18px; border-top: 1px solid #e4e4e7; }
+@media (max-width: 850px) {
+  main, .shell.collapsed main { margin: 0; min-height: 100vh; border: 0; border-radius: 0; }
+  .topbar { border-radius: 0; padding-inline: 16px; }
+  .sidebar, .shell.collapsed .sidebar { padding: 22px 14px 16px; }
+  .content { padding: 20px 16px; }
+}
+@media (max-width: 650px) {
+  .dashboard-table-head, .dashboard-tabs, .table-pagination { flex-wrap: wrap; }
+  .dashboard-table-head { padding: 16px; }
+  .dashboard-tabs { padding: 0 16px 12px; }
+}
+
+.module-search { display: flex; align-items: center; gap: 8px; }
+.module-search .search { width: min(360px, 100%); background: #fff; }
+.module-search .search input { width: 100%; min-width: 0; }

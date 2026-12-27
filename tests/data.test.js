@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { attendanceRate, average, cgpa, defaultScale, gradePoint, makeDemo, studentAverage } from '../src/data.js'
+import { attendanceRate, average, cgpa, defaultScale, gradePoint, makeDemo, studentAverage } from '../src/lib/academic.js'
 import { filterStudents } from '../src/utils/filterStudents.js'
 
 test('empty records have no average or attendance', () => {

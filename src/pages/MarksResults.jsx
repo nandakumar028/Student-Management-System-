@@ -1,11 +1,12 @@
 import { ArrowLeft, ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
-import { average, format, studentAverage } from './data.js'
-import { marksBySemester, sortByRoll } from './utils/marksOrder.js'
+import { average, format, studentAverage } from '../lib/academic.js'
+import { matchesMark } from '../utils/moduleSearch.js'
+import { marksBySemester, sortByRoll } from '../utils/marksOrder.js'
 
 const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII']
 const semesterLabel = n => 'Semester ' + (roman[Number(n) - 1] ?? n)
 
-export default function MarksResults({ students, visible, selectedId, onOpen, onBack, onAdd, onEdit, onDelete }) {
+export default function MarksResults({ students, visible, selectedId, search = '', onOpen, onBack, onAdd, onEdit, onDelete }) {
   const ordered = sortByRoll(students)
   const selected = ordered.find(s => s.id === selectedId)
   if (selectedId && !selected) return <section className="panel padded">
@@ -26,7 +27,9 @@ export default function MarksResults({ students, visible, selectedId, onOpen, on
   </section>
 
   const index = ordered.findIndex(s => s.id === selected.id)
-  const groups = marksBySemester(selected.marks)
+  const selectedMatches = search.trim() && ![selected.id, selected.name, selected.course, selected.year, selected.status]
+    .some(value => String(value ?? '').toLowerCase().includes(search.trim().toLowerCase()))
+  const groups = marksBySemester(selectedMatches ? selected.marks.filter(mark => matchesMark(mark, search)) : selected.marks)
   return <div className="marks-detail">
     <div className="marks-navigation">
       <button className="secondary" onClick={onBack}><ArrowLeft size={16}/> Roll list</button>

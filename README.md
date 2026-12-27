@@ -55,15 +55,38 @@ The default grading scale is illustrative. Configure it to match your institutio
 
 ## Storage
 
-Records are saved in the current browser's local storage. They are specific to the browser and site origin. Clearing browser data removes them. Export records from the sidebar to keep a JSON copy. This version has no server, shared database or multi-user accounts. Avoid entering real sensitive student information on shared devices.
+When Supabase is configured, the dashboard loads the shared workspace and automatically saves changes there. Browser storage remains a local copy and fallback. Export records from the sidebar to keep a JSON copy.
 
-## Structure
+## Supabase sync
 
-- `src/App.jsx` — dashboard views, forms and interactions
-- `src/data.js` — sample records, calculations and storage loading
-- `src/utils/filterStudents.js` — search filtering
-- `src/index.css` — responsive styles
-- `tests/data.test.js` — calculation and filtering tests
+The dashboard maps roll numbers to `public.students.roll_number`, student profiles to the existing columns, and email and dated attendance to `details`. Marks and assessment breakdowns are retained as JSON. Existing account and role tables are left unchanged. This integration does not add student or teacher sign-in.
+
+1. Review `supabase/migrations/001_dashboard_sync.sql` and run it once in the Supabase SQL Editor for the matching existing schema. It adds dashboard workspace settings and allows missing attendance values by removing the attendance default and NOT NULL constraint. Existing attendance values are retained.
+2. Set `SUPABASE_DB_PASSWORD` in the local `backend/.env` file. The provided host is already included. Alternatively set `DATABASE_URL` to the connection string from your Supabase project. Keep the file private and restart the backend after changes.
+3. Start the app with `npm run dev:ai`. The dashboard connects automatically. If local records differ, open Database to load the shared workspace or merge local records. Merging keeps database-only records and uses local values for matching roll numbers and notes. Export local records first if needed. For an empty database, confirm the initial upload in Database.
+4. Once connected, edits are saved automatically. A conflicting database change pauses sync until you review and reload. Disconnect to keep further edits local.
+
+Live connection requires your database password and access to the matching project. The dashboard does not upload anything until you confirm. Only upload student records you have permission to store in this project.
+
+## Project structure
+
+```text
+src/
+  components/     Shared forms, scanner and student list
+  pages/          Dashboard views
+  hooks/          Database synchronization
+  lib/            Academic calculations and local data
+  utils/          Search and result ordering
+  data/           Optional local BCA dataset
+  App.jsx         Navigation and workspace state
+  index.css       Dashboard styles
+backend/          Local API and database adapter
+supabase/         Dashboard migration
+tests/            Frontend tests
+tools/            Development and workbook import scripts
+```
+
+Dependencies, local environments and generated builds are excluded from version tracking. Run `npm ci` to install frontend dependencies and `npm run build` to generate a production build.
 
 ## GLM photo and camera import
 

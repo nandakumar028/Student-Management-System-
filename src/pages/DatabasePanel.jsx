@@ -15,9 +15,9 @@ export default function DatabasePanel({ sync, studentCount }) {
     {!configured && phase !== 'checking' && <p className="muted">Set SUPABASE_DB_PASSWORD in backend/.env, apply the included migration in Supabase, and restart the local backend.</p>}
     {message && <p className="data-note" role="status">{message}</p>}
     {phase === 'review' && <div className="db-choice">
-      <p>Supabase contains {candidate?.data?.students?.length ?? 0} students. Loading it replaces the current browser workspace. Export local records first if needed.</p>
-      <label className="consent"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)}/> I understand the local workspace will be replaced.</label>
-      <button className="primary" disabled={!confirmed} onClick={() => { sync.acceptRemote(); setConfirmed(false) }}>Load database workspace</button>
+      <p>Supabase contains {candidate?.data?.students?.length ?? 0} students. Loading replaces the browser workspace. Merging keeps database-only students and notes, and uses local values for matching records.</p>
+      <label className="consent"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)}/> I understand how loading and merging affect these records.</label>
+      <div className="actions"><button className="secondary" disabled={!confirmed} onClick={() => { sync.acceptRemote(); setConfirmed(false) }}>Load database workspace</button><button className="primary" disabled={!confirmed} onClick={() => { sync.mergeLocal(); setConfirmed(false) }}>Merge local records</button></div>
     </div>}
     {phase === 'empty' && <div className="db-choice">
       <p>Uploading sends the current {studentCount} student records, marks, attendance and notes to the configured Supabase project.</p>

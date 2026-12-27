@@ -31,7 +31,7 @@ def connect():
 
 
 def student_from_row(row):
-    roll, name, course, year, status, attendance, marks, breakdown, details = row
+    roll, name, initials, course, year, status, attendance, marks, breakdown, details = row
     details = details or {}
     match = re.fullmatch(r"(?:Year\s*)?([1-6])", str(year or ""), re.I)
     entries = details.get("attendanceRecords", [])
@@ -40,14 +40,14 @@ def student_from_row(row):
         "year": int(match.group(1)) if match else None, "yearLabel": year,
         "status": status or "Unspecified", "marks": marks or [], "attendance": entries,
         "attendancePercent": None if entries else attendance, "assessmentBreakdown": breakdown or [],
-        "databaseDetails": details,
+        "databaseDetails": details, "databaseInitials": initials,
     }
 
 
 def read_rows(conn, lock=False):
     suffix = " FOR UPDATE" if lock else ""
     rows = conn.execute(
-        "SELECT roll_number, name, course, year, status, attendance, marks, assessment_breakdown, details "
+        "SELECT roll_number, name, initials, course, year, status, attendance, marks, assessment_breakdown, details "
         "FROM public.students ORDER BY roll_number" + suffix
     ).fetchall()
     return [student_from_row(row) for row in rows]
@@ -59,7 +59,7 @@ def fingerprint(students, settings, revision):
 
 
 def client_student(student):
-    return {key: value for key, value in student.items() if key != "databaseDetails"}
+    return {key: value for key, value in student.items() if key not in ("databaseDetails", "databaseInitials")}
 
 
 def load_workspace():
@@ -103,6 +103,8 @@ def save_workspace(data, expected):
         incoming = {s["id"] for s in data["students"]}
         for student in data["students"]:
             old = by_id.get(student["id"], {})
+            if old and client_student(old) == student:
+                continue
             details = dict(old.get("databaseDetails", {}))
             details["email"] = student.get("email", "")
             details["attendanceRecords"] = student["attendance"]
@@ -110,7 +112,8 @@ def save_workspace(data, expected):
             attendance = (100 * sum(1 for entry in entries if entry.get("present") is True) / len(entries)
                           if entries else student.get("attendancePercent"))
             year = "Year " + str(student["year"]) if student.get("year") else student.get("yearLabel") or "Unspecified"
-            initials = "".join(part[0] for part in student["name"].split()[:2])
+            initials = (old.get("databaseInitials") if old.get("name") == student["name"]
+                        else "".join(part[0] for part in student["name"].split()[:2]))
             breakdown = student.get("assessmentBreakdown", old.get("assessmentBreakdown", []))
             conn.execute(
                 """INSERT INTO public.students

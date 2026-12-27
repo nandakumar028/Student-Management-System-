@@ -1,11 +1,37 @@
 import { useEffect, useRef, useState } from 'react'
-import { defaultScale } from './data.js'
+import { defaultScale } from '../lib/academic.js'
 
 function digest(value) {
   const text = JSON.stringify(value)
   let hash = 2166136261
   for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619)
   return String(hash >>> 0)
+}
+
+function stable(value) {
+  if (Array.isArray(value)) return value.map(stable)
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])]))
+  }
+  return value
+}
+
+// Compare the editable fields, ignoring metadata added by the database.
+function comparable(data) {
+  if (!data) return ''
+  const students = data.students.map(s => ({
+    id: s.id, name: s.name, email: s.email || '', course: s.course || '',
+    year: s.year ?? null, status: s.status || 'Unspecified',
+    marks: s.marks ?? [], attendance: s.attendance ?? [],
+    attendancePercent: s.attendancePercent ?? null,
+    assessmentBreakdown: s.assessmentBreakdown ?? [],
+  })).sort((a, b) => a.id.localeCompare(b.id))
+  return JSON.stringify(stable({ students, scale: data.scale?.length ? data.scale : defaultScale,
+    notes: data.notes ?? [], source: data.source ?? null }))
+}
+
+function hasLocalWorkspace() {
+  try { return Boolean(localStorage.getItem('academic-dashboard-v1')) } catch { return false }
 }
 
 function normalize(data) {
@@ -31,6 +57,8 @@ export function useDatabaseSync(data, setData) {
   const revision = useRef(null)
   const baseline = useRef('')
   const inFlight = useRef(false)
+  const hadLocalWorkspace = useRef(hasLocalWorkspace())
+  const initialDigest = useRef(digest(data))
   const latest = useRef(data)
   latest.current = data
 
@@ -77,6 +105,26 @@ export function useDatabaseSync(data, setData) {
       setMessage(error.message || 'Upload failed.')
     }
   }
+  async function mergeLocal() {
+    if (!candidate?.data) return
+    const remote = normalize(candidate.data)
+    const local = latest.current
+    const students = new Map(remote.students.map(s => [s.id, s]))
+    for (const student of local.students) students.set(student.id, student)
+    const notes = new Map((remote.notes ?? []).map(note => [note.id, note]))
+    for (const note of local.notes ?? []) notes.set(note.id, note)
+    const merged = { ...remote, ...local, students: [...students.values()], notes: [...notes.values()] }
+    setPhase('saving'); setMessage('')
+    try {
+      const result = await request('save', { data: merged, revision: candidate.revision })
+      setData(merged)
+      activate(merged, result.revision)
+    } catch (error) {
+      setPhase(error.status === 409 ? 'conflict' : 'error')
+      setMessage(error.message || 'Merge failed. Local records are preserved.')
+    }
+  }
+
   function disconnect() {
     active.current = false
     forget(); setCandidate(null); setMessage(''); setPhase('idle')
@@ -92,13 +140,18 @@ export function useDatabaseSync(data, setData) {
         setPhase('idle')
         let last = null
         try { last = localStorage.getItem('academic-db-synced') } catch { /* Storage may be unavailable. */ }
-        if (status.configured && last) {
+        if (status.configured) {
           const remote = await request('connect', {})
           if (cancelled) return
-          if (remote.data && last === digest(latest.current)) acceptRemote(remote)
-          else {
-            setCandidate(remote); setPhase(remote.data ? 'review' : 'empty')
-            setMessage('Local and database records need review before syncing.')
+          const local = latest.current
+          const unchanged = digest(local) === initialDigest.current
+          const same = remote.data && comparable(local) === comparable(remote.data)
+          if (remote.data && (same || (unchanged && (last === digest(local) || !hadLocalWorkspace.current)))) {
+            acceptRemote(remote)
+          } else {
+            setCandidate(remote)
+            setPhase(remote.data ? 'review' : 'empty')
+            if (remote.data) setMessage('Local and Supabase records differ. Review before syncing.')
           }
         }
       } catch {
@@ -136,5 +189,5 @@ export function useDatabaseSync(data, setData) {
     return () => clearTimeout(timer)
   }, [data, tick])
 
-  return { configured, phase, message, candidate, connect, acceptRemote, upload, disconnect }
+  return { configured, phase, message, candidate, connect, acceptRemote, upload, mergeLocal, disconnect }
 }

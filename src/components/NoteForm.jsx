@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
-import { uid } from './data.js'
+import { uid } from '../lib/academic.js'
 
 export default function NoteForm({ note, initial, onSave, onClose }) {
   const [title, setTitle] = useState((note ?? initial)?.title ?? '')
