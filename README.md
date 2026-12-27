@@ -163,3 +163,4 @@ Amplify builds the Vite frontend. The SAM template in `template.yaml` defines se
 
 The app currently has no login or per-user access controls. Keep real student data disconnected from a public deployment until the college has an appropriate access design. The API Gateway HTTP API has a 30-second integration timeout, so slow AI requests may time out. Test database sync and photo retrieval in the deployed environment.
 
+https://student-management-system-1-l2jm.onrender.com/
