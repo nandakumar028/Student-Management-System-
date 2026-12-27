@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test tests/data.test.js tests/marksOrder.test.js",
+    "dev:ai": ".venv\\Scripts\\python.exe tools/dev.py"
   },
   "dependencies": {
     "@vitejs/plugin-react": "4.3.4",
@@ -18,7 +20,6 @@
   },
   "devDependencies": {
     "autoprefixer": "^10.4.20",
-    "pdfjs-dist": "^6.5.438",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17"
   }

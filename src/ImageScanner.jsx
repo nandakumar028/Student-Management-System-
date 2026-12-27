@@ -1,0 +1,106 @@
+import { useEffect, useRef, useState } from 'react'
+import { Camera, ImagePlus, ScanLine, X } from 'lucide-react'
+
+function imageFromFile(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith('image/')) return reject(new Error('Choose an image file.'))
+    if (file.size > 12 * 1024 * 1024) return reject(new Error('Choose an image smaller than 12 MB.'))
+    const url = URL.createObjectURL(file)
+    const image = new Image()
+    image.onload = () => {
+      const ratio = Math.min(1, 2000 / Math.max(image.width, image.height))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.round(image.width * ratio)
+      canvas.height = Math.round(image.height * ratio)
+      canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height)
+      URL.revokeObjectURL(url)
+      resolve(canvas.toDataURL('image/jpeg', 0.88))
+    }
+    image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('This image could not be opened. Try JPEG or PNG.')) }
+    image.src = url
+  })
+}
+
+export default function ImageScanner({ onExtract, onClose }) {
+  const [task, setTask] = useState('student')
+  const [image, setImage] = useState('')
+  const [camera, setCamera] = useState(false)
+  const [consent, setConsent] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [configured, setConfigured] = useState(null)
+  const video = useRef(null)
+  const stream = useRef(null)
+  useEffect(() => {
+    let live = true
+    fetch('/api/ai/status').then(r => r.json()).then(s => { if (live) setConfigured(s.configured) })
+      .catch(() => { if (live) setConfigured(false) })
+    return () => { live = false }
+  }, [])
+  useEffect(() => {
+    if (!camera) return
+    let cancelled = false
+    navigator.mediaDevices?.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+      .then(media => {
+        if (cancelled) { media.getTracks().forEach(t => t.stop()); return }
+        stream.current = media
+        if (video.current) video.current.srcObject = media
+      }).catch(() => { if (!cancelled) { setError('Camera access is unavailable. Check browser permissions or upload a photo.'); setCamera(false) } })
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setError('Camera access requires a supported browser on localhost or HTTPS.')
+      setCamera(false)
+    }
+    return () => {
+      cancelled = true
+      stream.current?.getTracks().forEach(t => t.stop())
+      stream.current = null
+    }
+  }, [camera])
+  async function chooseFile(event) {
+    const file = event.target.files?.[0]
+    if (!file) return
+    try { setImage(await imageFromFile(file)); setCamera(false); setConsent(false); setError('') }
+    catch (e) { setError(e.message) }
+    event.target.value = ''
+  }
+  function capture() {
+    if (!video.current?.videoWidth) return setError('Wait for the camera preview to start.')
+    const canvas = document.createElement('canvas')
+    const ratio = Math.min(1, 2000 / Math.max(video.current.videoWidth, video.current.videoHeight))
+    canvas.width = Math.round(video.current.videoWidth * ratio)
+    canvas.height = Math.round(video.current.videoHeight * ratio)
+    canvas.getContext('2d').drawImage(video.current, 0, 0, canvas.width, canvas.height)
+    setImage(canvas.toDataURL('image/jpeg', 0.88)); setCamera(false); setConsent(false); setError('')
+  }
+  async function extract() {
+    if (!image || !consent || busy) return
+    setBusy(true); setError('')
+    try {
+      const response = await fetch('/api/ai/extract', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ task, image, consent: true }),
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || 'Image extraction failed.')
+      onExtract(task, result.data)
+    } catch (e) { setError(e.message.includes('JSON') || e.message === 'Failed to fetch' ? 'Start the local AI server and try again.' : e.message) }
+    finally { setBusy(false) }
+  }
+  return <div className="scanner">
+    <p className="muted">Capture a document or upload a photo, then review the extracted fields before saving.</p>
+    <label className="field"><span>Record type</span><select value={task} onChange={e => { setTask(e.target.value); setConsent(false) }}>
+      <option value="student">Student profile</option><option value="mark">Subject marks</option><option value="attendance">Attendance</option><option value="note">General note</option>
+    </select></label>
+    <div className="scan-options">
+      <label className="secondary upload-label"><ImagePlus size={16}/> Upload photo<input type="file" accept="image/*" onChange={chooseFile}/></label>
+      <button className="secondary" onClick={() => { setError(''); setCamera(true) }}><Camera size={16}/> Open camera</button>
+    </div>
+    {camera && <div className="scan-preview"><video ref={video} autoPlay playsInline muted/><button className="primary" onClick={capture}><Camera size={16}/> Capture</button><button className="secondary" onClick={() => setCamera(false)}>Cancel camera</button></div>}
+    {image && !camera && <div className="scan-preview"><img src={image} alt="Document selected for extraction"/><button className="icon-btn remove-image" aria-label="Remove photo" onClick={() => { setImage(''); setConsent(false) }}><X size={16}/></button></div>}
+    {configured === false && <p className="data-note">Deploy server is unavailable or has no Deploy API key. Configure backend/.env and start the AI server.</p>}
+    {image && <label className="consent"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)}/> I have permission to send this document to the Deploy API for extraction.</label>}
+    {error && <p className="error" role="alert">{error}</p>}
+    <div className="actions"><button className="secondary" onClick={onClose} disabled={busy}>Cancel</button>
+      <button className="primary" onClick={extract} disabled={!image || !consent || busy || camera}><ScanLine size={16}/>{busy ? 'Extracting...' : 'Extract with AI'}</button></div>
+  </div>
+}

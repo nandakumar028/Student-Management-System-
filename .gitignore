@@ -3,7 +3,10 @@ tmp/
 .env
 .env.*
 !**/.env.example
-backend/.env
 
-# Contains private student records; keep it local and use the explicit migration script.
-src/sampleData.js
+# Local student data and Python cache
+src/data/bca-students.json
+__pycache__/
+*.pyc
+
+.venv/
