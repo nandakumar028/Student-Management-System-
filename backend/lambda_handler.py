@@ -6,6 +6,20 @@ import json
 from ai_server import dispatch
 
 
+def database_handler(event, context):
+    path = event.get("rawPath", "")
+    if not path.startswith(("/api/database/", "/api/attendance/")):
+        return {"statusCode": 404, "body": json.dumps({"error": "Not found."})}
+    return handler(event, context)
+
+
+def python_handler(event, context):
+    path = event.get("rawPath", "")
+    if not path.startswith("/api/ai/"):
+        return {"statusCode": 404, "body": json.dumps({"error": "Not found."})}
+    return handler(event, context)
+
+
 def handler(event, context):
     method = event.get("requestContext", {}).get("http", {}).get("method", "GET")
     path = event.get("rawPath", "/")

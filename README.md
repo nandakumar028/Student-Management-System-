@@ -146,12 +146,12 @@ npm test
 
 ## AWS Amplify Hosting
 
-Amplify Hosting builds the Vite frontend using `amplify.yml`. The Python API runs separately on AWS Lambda behind an HTTP API, using the AWS SAM template in `template.yaml`.
+Amplify builds the Vite frontend. The SAM template in `template.yaml` defines separate Lambda functions for database and attendance requests and for Python AI requests. Both are routed through the HTTP API.
 
 1. From the project root, run `python tools/prepare_aws_lambda.py` to stage the backend files. With AWS SAM CLI and Docker installed, run `sam build --use-container`, then `sam deploy --guided` to deploy the API to your AWS account.
-2. The deployment output contains `ApiUrl`. Replace the example URL in `amplify/rewrite-rules.example.json` with that URL. Add the rule under the Amplify app's redirects and rewrites. The rule forwards `/api/` requests to the HTTP API.
+2. The deployment output contains `ApiUrl`. Use it as `VITE_API_BASE_URL` in the frontend build. Both services use this shared gateway by default. If you deploy separate gateways, use `VITE_DATABASE_API_BASE_URL` and `VITE_PYTHON_API_BASE_URL` to override the base for each service.
 3. Connect the GitHub repository to Amplify Hosting and select the project root containing `amplify.yml`, `package.json` and `template.yaml`. Amplify builds the frontend into `dist`.
-4. The Lambda runtime reads `DATABASE_URL` or the `SUPABASE_DB_*` variables and optionally `DEPLOY_API_KEY` and `GLM_MODEL` from its environment. Local `.env` files are not included in the staged Lambda files.
+4. The database function reads `DATABASE_URL` or the `SUPABASE_DB_*` variables. The AI function reads `DEPLOY_API_KEY` and optionally `GLM_MODEL`. Local `.env` files are not included in the staged Lambda files.
 
-The app currently has no login or per-user access controls. Keep real student data disconnected from a public deployment until the college has an appropriate access design. The API Gateway HTTP API has a 30-second integration timeout, so slow AI requests may time out. Test database sync and photo retrieval through the Amplify rewrite in the deployed environment.
+The app currently has no login or per-user access controls. Keep real student data disconnected from a public deployment until the college has an appropriate access design. The API Gateway HTTP API has a 30-second integration timeout, so slow AI requests may time out. Test database sync and photo retrieval in the deployed environment.
 

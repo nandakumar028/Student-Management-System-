@@ -3,10 +3,21 @@ import json
 import unittest
 from unittest.mock import patch
 
-from lambda_handler import handler
+from lambda_handler import database_handler, handler, python_handler
 
 
 class LambdaHandlerTest(unittest.TestCase):
+    def test_separate_service_routes(self):
+        with patch("lambda_handler.dispatch", return_value=(200, {"ok": True}, "application/json")) as dispatch:
+            for function, path in [(database_handler, "/api/database/status"),
+                                   (database_handler, "/api/attendance/photo"),
+                                   (python_handler, "/api/ai/status")]:
+                self.assertEqual(function({"rawPath": path}, None)["statusCode"], 200)
+            self.assertEqual(dispatch.call_count, 3)
+            self.assertEqual(database_handler({"rawPath": "/api/ai/status"}, None)["statusCode"], 404)
+            self.assertEqual(python_handler({"rawPath": "/api/database/status"}, None)["statusCode"], 404)
+            self.assertEqual(dispatch.call_count, 3)
+
     def test_json_request_preserves_path_query_and_body(self):
         event = {
             "requestContext": {"http": {"method": "POST"}},

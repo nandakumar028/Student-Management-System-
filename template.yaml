@@ -1,12 +1,33 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: Academic Information System Python API
+Description: Academic Information System database and AI APIs
 Resources:
-  AcademicApiFunction:
+  DatabaseApiFunction:
     Type: AWS::Serverless::Function
     Properties:
       CodeUri: .aws-build/lambda/
-      Handler: lambda_handler.handler
+      Handler: lambda_handler.database_handler
+      Runtime: python3.12
+      MemorySize: 512
+      Timeout: 29
+      Events:
+        Database:
+          Type: HttpApi
+          Properties:
+            Path: /api/database/{proxy+}
+            Method: ANY
+            PayloadFormatVersion: '2.0'
+        Attendance:
+          Type: HttpApi
+          Properties:
+            Path: /api/attendance/{proxy+}
+            Method: ANY
+            PayloadFormatVersion: '2.0'
+  PythonApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .aws-build/lambda/
+      Handler: lambda_handler.python_handler
       Runtime: python3.12
       MemorySize: 512
       Timeout: 29
@@ -14,13 +35,13 @@ Resources:
         Variables:
           GLM_REQUEST_TIMEOUT: '24'
       Events:
-        Api:
+        Python:
           Type: HttpApi
           Properties:
-            Path: /api/{proxy+}
+            Path: /api/ai/{proxy+}
             Method: ANY
             PayloadFormatVersion: '2.0'
 Outputs:
   ApiUrl:
-    Description: HTTP API base URL
+    Description: Shared HTTP API base URL for database and Python AI routes
     Value: !Sub 'https://${ServerlessHttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
