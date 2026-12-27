@@ -1,3 +1,4 @@
+import { apiUrl } from '../utils/apiUrl.js'
 import { useEffect, useRef, useState } from 'react'
 import { defaultScale } from '../lib/academic.js'
 
@@ -41,11 +42,17 @@ function normalize(data) {
 async function request(path, body) {
   let response
   try {
-    response = await fetch('/api/database/' + path, body === undefined
+    response = await fetch(apiUrl('/api/database/' + path), body === undefined
       ? undefined
       : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   } catch {
     throw new Error('The database API is unreachable. Check the backend connection.')
+  }
+  if (response.status === 401 || response.status === 403) {
+    throw new Error('The configured API endpoint rejected the request. Check that the URL belongs to the deployed Python service.')
+  }
+  if (response.status === 404) {
+    throw new Error('The database API route was not found. Check the deployed Python API URL.')
   }
   if (response.status === 413) throw Object.assign(new Error('The workspace exceeds the hosting request size limit. Save a smaller workspace or use a host that accepts larger requests.'), { status: 413 })
   const payload = await response.json().catch(() => {

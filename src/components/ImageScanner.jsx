@@ -1,3 +1,4 @@
+import { apiUrl } from '../utils/apiUrl.js'
 import { useEffect, useRef, useState } from 'react'
 import { Camera, ImagePlus, ScanLine, X } from 'lucide-react'
 
@@ -50,7 +51,7 @@ export default function ImageScanner({ onExtract, onClose, fixedTask }) {
   const stream = useRef(null)
   useEffect(() => {
     let live = true
-    fetch('/api/ai/status').then(r => {
+    fetch(apiUrl('/api/ai/status')).then(r => {
       if (!r.ok) throw new Error('AI service unavailable')
       return r.json()
     }).then(s => {
@@ -98,7 +99,7 @@ export default function ImageScanner({ onExtract, onClose, fixedTask }) {
     if (!image || !consent || busy) return
     setBusy(true); setError('')
     try {
-      const response = await fetch('/api/ai/extract', {
+      const response = await fetch(apiUrl('/api/ai/extract'), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ task, image, consent: true }),
       })
