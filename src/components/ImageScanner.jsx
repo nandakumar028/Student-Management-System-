@@ -47,6 +47,7 @@ export default function ImageScanner({ onExtract, onClose, fixedTask }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [service, setService] = useState('checking')
+  const needsConfirmation = task !== 'student'
   const video = useRef(null)
   const stream = useRef(null)
   useEffect(() => {
@@ -96,7 +97,7 @@ export default function ImageScanner({ onExtract, onClose, fixedTask }) {
     setImage(jpegForExtraction(canvas)); setCamera(false); setConsent(false); setError('')
   }
   async function extract() {
-    if (!image || !consent || busy) return
+    if (!image || (needsConfirmation && !consent) || busy) return
     setBusy(true); setError('')
     try {
       const response = await fetch(apiUrl('/api/ai/extract'), {
@@ -123,9 +124,10 @@ export default function ImageScanner({ onExtract, onClose, fixedTask }) {
     {image && !camera && <div className="scan-preview"><img src={image} alt="Document selected for extraction"/><button className="icon-btn remove-image" aria-label="Remove photo" onClick={() => { setImage(''); setConsent(false) }}><X size={16}/></button></div>}
     {service === 'unavailable' && <p className="data-note">The AI backend is unavailable. Run npm run dev locally, or check the deployed API.</p>}
     {service === 'missing-key' && <p className="data-note">The Deploy API key is missing from the backend. Set DEPLOY_API_KEY in backend/.env locally or in the AWS Lambda environment.</p>}
-    {image && <label className="consent"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)}/> I have permission to send this document to the Deploy API for extraction.</label>}
+    {image && needsConfirmation && <label className="consent"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)}/> I have permission to send this document to the Deploy API for extraction.</label>}
+    {image && !needsConfirmation && <p className="data-note">Extract with AI sends this photo to the Deploy API for processing.</p>}
     {error && <p className="error" role="alert">{error}</p>}
     <div className="actions"><button className="secondary" onClick={onClose} disabled={busy}>Cancel</button>
-      <button className="primary" onClick={extract} disabled={!image || !consent || busy || camera || service !== 'ready'}><ScanLine size={16}/>{busy ? 'Extracting...' : 'Extract with AI'}</button></div>
+      <button className="primary" onClick={extract} disabled={!image || (needsConfirmation && !consent) || busy || camera || service !== 'ready'}><ScanLine size={16}/>{busy ? 'Extracting...' : 'Extract with AI'}</button></div>
   </div>
 }
