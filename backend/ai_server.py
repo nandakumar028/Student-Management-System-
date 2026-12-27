@@ -6,6 +6,7 @@ import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
+from urllib.parse import parse_qs, urlparse
 from urllib.request import Request, urlopen
 
 from pydantic import BaseModel, ConfigDict
@@ -62,10 +63,14 @@ def extract_with_glm(task, image):
         "Do not infer registration numbers, grades, dates or attendance. Use ISO YYYY-MM-DD dates only "
         "when unambiguous. For marks, score is a percentage from 0 to 100 only when explicitly shown "
         "on that scale; otherwise leave it null. Use result_code for RA or AAA. "
-        "For attendance, present is true or false only when explicitly indicated. "
+        "For attendance, extract the visible registration number and date when clearly labeled. "
+        "Present is true or false only when explicitly indicated. "
+        "For student profiles, include clearly labeled profile details as label/value pairs in details: "
+        "Date of birth, Community, Blood group, Student mobile, Address, Father name, Father mobile, "
+        "Mother name, Mother mobile, EMIS number, UMIS number, Admission number. "
         "For notes, provide a title and visible non-sensitive label/value pairs. "
         "Exclude government ID numbers, financial details and unrelated personal information. "
-        "For other record types leave unrelated fields null and details empty. "
+        "For marks and attendance leave unrelated fields null and details empty. "
         "Return only a JSON object matching this schema: " + json.dumps(Extracted.model_json_schema())
     )
     payload = {
@@ -86,7 +91,7 @@ def extract_with_glm(task, image):
         "Authorization": "Bearer " + os.environ["DEPLOY_API_KEY"],
         "Content-Type": "application/json",
     })
-    with urlopen(request, timeout=90) as response:
+    with urlopen(request, timeout=int(os.getenv("GLM_REQUEST_TIMEOUT", "90"))) as response:
         result = json.load(response)
     content = result["choices"][0]["message"].get("content") or ""
     content = content.strip()
@@ -95,6 +100,102 @@ def extract_with_glm(task, image):
     if not content:
         return None
     return Extracted.model_validate_json(content)
+
+
+def dispatch(method, path, body=b""):
+    """Shared API behavior for the development and application servers."""
+    parsed = urlparse(path)
+    route = parsed.path
+    json_type = "application/json"
+    def result(status, payload):
+        return status, payload, json_type
+
+    if method == "GET" and route == "/api/database/status":
+        return result(200, {"configured": database.configured()})
+    if method == "GET" and route == "/api/ai/status":
+        return result(200, {"configured": bool(os.getenv("DEPLOY_API_KEY")), "provider": "GLM / Deploy"})
+    if method == "GET" and route == "/api/attendance/photo":
+        try:
+            query = parse_qs(parsed.query)
+            image = database.load_attendance_photo(query.get("student", [""])[0], query.get("record", [""])[0])
+            return (200, image, "image/jpeg") if image else result(404, {"error": "Attendance photo not found."})
+        except Exception:
+            return result(503, {"error": "Could not load the attendance photo."})
+    if method != "POST":
+        return result(404, {"error": "Not found."})
+    if len(body) > 12_000_000:
+        return result(413, {"error": "Request is too large."})
+    if route in ("/api/database/connect", "/api/database/save"):
+        if not database.configured():
+            return result(503, {"error": "Set the Supabase database password in backend/.env and restart."})
+        try:
+            if route == "/api/database/connect":
+                return result(200, database.load_workspace())
+            payload = json.loads(body)
+            return result(200, database.save_workspace(payload.get("data"), payload.get("revision")))
+        except database.RevisionConflict:
+            return result(409, {"error": "Database changed. Reload the database records before saving."})
+        except database.psycopg.errors.ForeignKeyViolation:
+            return result(409, {"error": "A linked account prevents this change. The change was not saved."})
+        except (ValueError, TypeError, AttributeError):
+            return result(400, {"error": "Invalid workspace data."})
+        except database.psycopg.errors.UndefinedTable:
+            return result(503, {"error": "Apply the dashboard migrations in Supabase first."})
+        except Exception:
+            return result(503, {"error": "Could not connect to the Supabase workspace."})
+    if route == "/api/attendance/photo":
+        if not 0 < len(body) <= 2_500_000:
+            return result(413, {"error": "Attendance photo is too large or empty."})
+        try:
+            payload = json.loads(body)
+            roll, record_id, image = payload.get("student"), payload.get("record"), payload.get("image", "")
+            if not isinstance(roll, str) or not roll or not isinstance(record_id, str) or not record_id:
+                raise ValueError("Missing record")
+            if not image.startswith("data:image/jpeg;base64,"):
+                raise ValueError("Expected JPEG")
+            raw = base64.b64decode(image.split(",", 1)[1], validate=True)
+            if not raw.startswith(b"\xff\xd8") or len(raw) > 1_800_000:
+                raise ValueError("Invalid image")
+            database.store_attendance_photo(roll, record_id, raw)
+            return result(200, {"saved": True})
+        except (ValueError, TypeError, AttributeError, binascii.Error):
+            return result(400, {"error": "Invalid attendance photo."})
+        except Exception:
+            return result(503, {"error": "Could not save the photo. Check the Supabase connection and attendance photo migration."})
+    if route != "/api/ai/extract":
+        return result(404, {"error": "Not found."})
+    if not os.getenv("DEPLOY_API_KEY"):
+        return result(503, {"error": "Set DEPLOY_API_KEY in backend/.env and restart the AI server."})
+    if not 0 < len(body) <= MAX_BODY:
+        return result(413, {"error": "Image request is too large or empty."})
+    try:
+        payload = json.loads(body)
+        task, image = payload.get("task"), payload.get("image", "")
+        if task not in TASKS or payload.get("consent") is not True or not isinstance(image, str):
+            return result(400, {"error": "Choose a record type and confirm image sharing."})
+        prefix, encoded = image.split(",", 1)
+        if prefix not in ("data:image/jpeg;base64", "data:image/png;base64", "data:image/webp;base64"):
+            raise ValueError("Unsupported image")
+        raw = base64.b64decode(encoded, validate=True)
+        if not raw or len(raw) > 6_000_000:
+            raise ValueError("Invalid image size")
+    except (ValueError, TypeError, AttributeError, binascii.Error):
+        return result(400, {"error": "Invalid image request."})
+    try:
+        extracted = extract_with_glm(task, image)
+        return result(200, {"data": extracted.model_dump()}) if extracted else result(422, {"error": "The image could not be read. Try a clearer photo."})
+    except HTTPError as exc:
+        if exc.code in (401, 403):
+            return result(503, {"error": "Deploy rejected the API key or model access."})
+        if exc.code == 429:
+            return result(429, {"error": "Deploy quota or rate limit reached."})
+        return result(502, {"error": "Deploy could not process this image."})
+    except (URLError, TimeoutError):
+        return result(503, {"error": "Could not reach Deploy. Try again later."})
+    except (ValueError, KeyError, IndexError, TypeError):
+        return result(422, {"error": "The model returned an unreadable result."})
+    except Exception:
+        return result(502, {"error": "Image extraction failed. Try again or enter the record manually."})
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -106,80 +207,28 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def do_GET(self):
-        if self.path == "/api/database/status":
-            return self.send_json(200, {"configured": database.configured()})
-        if self.path == "/api/ai/status":
-            self.send_json(200, {"configured": bool(os.getenv("DEPLOY_API_KEY")), "provider": "GLM / Deploy"})
-        else:
-            self.send_json(404, {"error": "Not found."})
+    def respond(self, method, body=b""):
+        status, payload, content_type = dispatch(method, self.path, body)
+        if content_type == "application/json":
+            return self.send_json(status, payload)
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(payload)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(payload)
 
-    def database_post(self):
-        if not database.configured():
-            return self.send_json(503, {"error": "Set the Supabase database password in backend/.env and restart."})
-        try:
-            if self.path == "/api/database/connect":
-                return self.send_json(200, database.load_workspace())
-            length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= 12_000_000:
-                return self.send_json(413, {"error": "Workspace request is too large or empty."})
-            payload = json.loads(self.rfile.read(length))
-            result = database.save_workspace(payload.get("data"), payload.get("revision"))
-            return self.send_json(200, result)
-        except database.RevisionConflict:
-            return self.send_json(409, {"error": "Database changed. Reload the database workspace before saving."})
-        except database.psycopg.errors.ForeignKeyViolation:
-            return self.send_json(409, {"error": "A student is linked to an account. The database change was not saved."})
-        except (ValueError, TypeError, AttributeError):
-            return self.send_json(400, {"error": "Invalid workspace data."})
-        except database.psycopg.errors.UndefinedTable:
-            return self.send_json(503, {"error": "Apply supabase/migrations/001_dashboard_sync.sql in Supabase first."})
-        except Exception:
-            return self.send_json(503, {"error": "Could not connect to the Supabase workspace. Check the connection and migration."})
+    def do_GET(self):
+        return self.respond("GET")
 
     def do_POST(self):
-        if self.path in ("/api/database/connect", "/api/database/save"):
-            return self.database_post()
-        if self.path != "/api/ai/extract":
-            return self.send_json(404, {"error": "Not found."})
-        if not os.getenv("DEPLOY_API_KEY"):
-            return self.send_json(503, {"error": "Set DEPLOY_API_KEY in backend/.env and restart the AI server."})
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= MAX_BODY:
-                return self.send_json(413, {"error": "Image request is too large or empty."})
-            payload = json.loads(self.rfile.read(length))
-            task = payload.get("task")
-            image = payload.get("image", "")
-            if task not in TASKS or payload.get("consent") is not True or not isinstance(image, str):
-                return self.send_json(400, {"error": "Choose a record type and confirm image sharing."})
-            prefix, encoded = image.split(",", 1)
-            if prefix not in ("data:image/jpeg;base64", "data:image/png;base64", "data:image/webp;base64"):
-                raise ValueError("Unsupported image")
-            raw = base64.b64decode(encoded, validate=True)
-            if not raw or len(raw) > 6_000_000:
-                raise ValueError("Invalid image size")
-        except (ValueError, TypeError, AttributeError, binascii.Error):
-            return self.send_json(400, {"error": "Invalid image request."})
-
-        try:
-            result = extract_with_glm(task, image)
-            if result is None:
-                return self.send_json(422, {"error": "The image could not be read. Try a clearer photo."})
-            self.send_json(200, {"data": result.model_dump()})
-        except HTTPError as exc:
-            if exc.code in (401, 403):
-                self.send_json(503, {"error": "Deploy rejected the API key or model access. Check backend/.env."})
-            elif exc.code == 429:
-                self.send_json(429, {"error": "Deploy quota or rate limit reached. Check your account quota."})
-            else:
-                self.send_json(502, {"error": "Deploy could not process this image. Check model availability and image support."})
-        except (URLError, TimeoutError):
-            self.send_json(503, {"error": "Could not reach Deploy. Check the server connection and try again."})
-        except (ValueError, KeyError, IndexError, TypeError):
-            self.send_json(422, {"error": "The model returned an unreadable result. Try a clearer image or enter fields manually."})
-        except Exception:
-            self.send_json(502, {"error": "Image extraction failed. Try again or enter the record manually."})
+        except ValueError:
+            return self.send_json(400, {"error": "Invalid request length."})
+        if not 0 <= length <= 12_000_000:
+            return self.send_json(413, {"error": "Request is too large."})
+        return self.respond("POST", self.rfile.read(length))
 
     def log_message(self, format, *args):
         pass

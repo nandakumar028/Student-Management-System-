@@ -40,6 +40,7 @@ def student_from_row(row):
         "year": int(match.group(1)) if match else None, "yearLabel": year,
         "status": status or "Unspecified", "marks": marks or [], "attendance": entries,
         "attendancePercent": None if entries else attendance, "assessmentBreakdown": breakdown or [],
+        "initials": initials, "profileDetails": {k: v for k, v in details.items() if k not in ("email", "attendanceRecords")},
         "databaseDetails": details, "databaseInitials": initials,
     }
 
@@ -89,6 +90,25 @@ def validate_workspace(data):
             raise ValueError("Invalid student records")
 
 
+def store_attendance_photo(roll, record_id, image):
+    with connect() as conn:
+        conn.execute(
+            """INSERT INTO academic_hub.attendance_photos (roll_number, record_id, image)
+               VALUES (%s, %s, %s)
+               ON CONFLICT (roll_number, record_id) DO UPDATE SET image=EXCLUDED.image, created_at=now()""",
+            (roll, record_id, image),
+        )
+
+
+def load_attendance_photo(roll, record_id):
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT image FROM academic_hub.attendance_photos WHERE roll_number=%s AND record_id=%s",
+            (roll, record_id),
+        ).fetchone()
+        return bytes(row[0]) if row else None
+
+
 def save_workspace(data, expected):
     validate_workspace(data)
     with connect() as conn:
@@ -105,7 +125,15 @@ def save_workspace(data, expected):
             old = by_id.get(student["id"], {})
             if old and client_student(old) == student:
                 continue
+            removed_records = {r.get("id") for r in old.get("attendance", [])} - {r.get("id") for r in student["attendance"]}
+            removed_records.discard(None)
+            if removed_records:
+                conn.execute("DELETE FROM academic_hub.attendance_photos WHERE roll_number=%s AND record_id = ANY(%s)",
+                             (student["id"], list(removed_records)))
             details = dict(old.get("databaseDetails", {}))
+            for key, value in (student.get("profileDetails") or {}).items():
+                if key not in ("email", "attendanceRecords"):
+                    details[key] = value
             details["email"] = student.get("email", "")
             details["attendanceRecords"] = student["attendance"]
             entries = student["attendance"]

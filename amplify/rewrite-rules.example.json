@@ -1,0 +1,8 @@
+[
+  {
+    "source": "/api/<*>",
+    "target": "https://REPLACE_API_ID.execute-api.REPLACE_REGION.amazonaws.com/api/<*>",
+    "status": "200",
+    "condition": null
+  }
+]

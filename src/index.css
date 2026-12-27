@@ -310,3 +310,67 @@ th, td { border-color: #ededf0; }
 .module-search { display: flex; align-items: center; gap: 8px; }
 .module-search .search { width: min(360px, 100%); background: #fff; }
 .module-search .search input { width: 100%; min-width: 0; }
+
+.brand-text { font-size: 15px; line-height: 1.25; letter-spacing: -.4px; }
+.module-nav { display: flex; flex-direction: column; gap: 12px; }
+.nav-group { display: flex; flex-direction: column; gap: 3px; }
+.nav-group .nav-label { padding: 5px 11px 6px; }
+.workspace-text b { display: block; font-size: 12px; line-height: 1.3; }
+.workspace-avatar { font-size: 10px; }
+.summary-heading h2 { font-size: 19px; }
+.summary-heading p { margin-top: 3px; color: #71717a; font-size: 13px; }
+.summary-heading { margin-bottom: -8px; }
+.shell.collapsed .nav-group { align-items: center; }
+@media (max-width: 850px) {
+  .shell.collapsed .nav-group { align-items: stretch; }
+}
+.sidebar .module-nav { gap: 12px; }
+
+.student-profile { display: flex; flex-direction: column; gap: 16px; }
+.profile-toolbar, .profile-identity, .profile-person, .profile-section-head {
+  display: flex; align-items: center; gap: 14px;
+}
+.profile-toolbar, .profile-identity, .profile-section-head { justify-content: space-between; }
+.profile-identity { padding: 22px; }
+.profile-person { min-width: 0; }
+.profile-avatar {
+  display: grid; place-items: center; flex-shrink: 0; width: 58px; height: 58px;
+  border: 1px solid #dbe5f5; border-radius: 16px; background: #eff6ff; color: #1e40af; font-size: 20px; font-weight: 700;
+}
+.profile-person h2 { font-size: 24px; margin: 3px 0; overflow-wrap: anywhere; }
+.profile-person p, .profile-section-head p, .profile-average { color: #71717a; font-size: 13px; }
+.profile-grid, .profile-nested {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin: 16px 0 0;
+}
+.profile-grid > div { padding: 12px; border: 1px solid #e4e4e7; border-radius: 9px; }
+.profile-grid dt, .profile-nested dt { color: #71717a; font-size: 12px; }
+.profile-grid dd, .profile-nested dd { margin: 4px 0 0; color: #27272a; font-size: 14px; overflow-wrap: anywhere; }
+.profile-nested { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.profile-detail-list { padding-left: 18px; }
+.profile-section-head h2 { display: flex; align-items: center; gap: 7px; }
+.profile-semester { margin-top: 20px; border: 1px solid #e4e4e7; border-radius: 10px; overflow: hidden; }
+.profile-semester h3 { padding: 12px 16px; margin: 0; font-size: 15px; font-weight: 650; }
+.profile-average { padding: 10px 16px; }
+.profile-breakdown { display: grid; gap: 12px; }
+@media (max-width: 700px) {
+  .profile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .profile-toolbar, .profile-section-head { flex-wrap: wrap; }
+}
+
+.profile-id-value { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.profile-id-value button { padding: 4px 8px; font-size: 11px; }
+.profile-grid.profile-parent-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.student-scan-entry { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; margin-bottom: 16px; border: 1px solid #e4e4e7; border-radius: 10px; background: #fafafa; }
+.student-scan-entry b, .student-scan-entry small { display: block; }
+.student-scan-entry small { color: #71717a; font-size: 12px; margin-top: 3px; }
+.profile-expand { margin-top: 16px; }
+.profile-form-details { margin-top: 14px; }
+@media (max-width: 500px) { .student-scan-entry { flex-wrap: wrap; } }
+
+.attendance-tools, .attendance-capture { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.attendance-tools { margin-top: 18px; padding-top: 16px; border-top: 1px solid #e4e4e7; }
+.attendance-capture { width: 100%; }
+.attendance-tools a, .row-actions a { text-decoration: none; }
+
+.sync-notice { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 12px 15px; border: 1px solid #f1d69a; border-radius: 10px; background: #fffbeb; color: #785616; font-size: 13px; }

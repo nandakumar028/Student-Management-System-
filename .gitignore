@@ -12,3 +12,8 @@ __pycache__/
 .venv/
 
 dist/
+
+# Generated AWS build files
+.aws-build/
+.aws-sam/
+samconfig.toml

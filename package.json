@@ -7,8 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test tests/data.test.js tests/marksOrder.test.js tests/moduleSearch.test.js",
-    "dev:ai": ".venv\\Scripts\\python.exe tools/dev.py"
+    "test": "node --test tests/data.test.js tests/marksOrder.test.js tests/moduleSearch.test.js tests/studentExtraction.test.js",
+    "dev:ai": ".venv\\Scripts\\python.exe tools/dev.py",
+    "start:prod": ".venv\\Scripts\\python.exe backend\\serve.py"
   },
   "dependencies": {
     "@vitejs/plugin-react": "4.3.4",

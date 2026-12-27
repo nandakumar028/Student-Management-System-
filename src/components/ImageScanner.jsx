@@ -1,6 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
 import { Camera, ImagePlus, ScanLine, X } from 'lucide-react'
 
+function jpegForExtraction(canvas) {
+  let image = canvas.toDataURL('image/jpeg', 0.88)
+  for (const quality of [0.75, 0.6, 0.45]) {
+    if (image.length <= 4_000_000) return image
+    image = canvas.toDataURL('image/jpeg', quality)
+  }
+  while (image.length > 4_000_000 && canvas.width > 1 && canvas.height > 1) {
+    const smaller = document.createElement('canvas')
+    smaller.width = Math.max(1, Math.round(canvas.width * 0.8))
+    smaller.height = Math.max(1, Math.round(canvas.height * 0.8))
+    smaller.getContext('2d').drawImage(canvas, 0, 0, smaller.width, smaller.height)
+    canvas = smaller
+    image = canvas.toDataURL('image/jpeg', 0.6)
+  }
+  return image
+}
+
 function imageFromFile(file) {
   return new Promise((resolve, reject) => {
     if (!file || !file.type.startsWith('image/')) return reject(new Error('Choose an image file.'))
@@ -14,15 +31,15 @@ function imageFromFile(file) {
       canvas.height = Math.round(image.height * ratio)
       canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height)
       URL.revokeObjectURL(url)
-      resolve(canvas.toDataURL('image/jpeg', 0.88))
+      resolve(jpegForExtraction(canvas))
     }
     image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('This image could not be opened. Try JPEG or PNG.')) }
     image.src = url
   })
 }
 
-export default function ImageScanner({ onExtract, onClose }) {
-  const [task, setTask] = useState('student')
+export default function ImageScanner({ onExtract, onClose, fixedTask }) {
+  const [task, setTask] = useState(fixedTask ?? 'student')
   const [image, setImage] = useState('')
   const [camera, setCamera] = useState(false)
   const [consent, setConsent] = useState(false)
@@ -70,7 +87,7 @@ export default function ImageScanner({ onExtract, onClose }) {
     canvas.width = Math.round(video.current.videoWidth * ratio)
     canvas.height = Math.round(video.current.videoHeight * ratio)
     canvas.getContext('2d').drawImage(video.current, 0, 0, canvas.width, canvas.height)
-    setImage(canvas.toDataURL('image/jpeg', 0.88)); setCamera(false); setConsent(false); setError('')
+    setImage(jpegForExtraction(canvas)); setCamera(false); setConsent(false); setError('')
   }
   async function extract() {
     if (!image || !consent || busy) return
@@ -80,6 +97,7 @@ export default function ImageScanner({ onExtract, onClose }) {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ task, image, consent: true }),
       })
+      if (response.status === 413) throw new Error('This image exceeds the hosting size limit. Try a smaller photo.')
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || 'Image extraction failed.')
       onExtract(task, result.data)
@@ -88,9 +106,9 @@ export default function ImageScanner({ onExtract, onClose }) {
   }
   return <div className="scanner">
     <p className="muted">Capture a document or upload a photo, then review the extracted fields before saving.</p>
-    <label className="field"><span>Record type</span><select value={task} onChange={e => { setTask(e.target.value); setConsent(false) }}>
+    {!fixedTask && <label className="field"><span>Record type</span><select value={task} onChange={e => { setTask(e.target.value); setConsent(false) }}>
       <option value="student">Student profile</option><option value="mark">Subject marks</option><option value="attendance">Attendance</option><option value="note">General note</option>
-    </select></label>
+    </select></label>}
     <div className="scan-options">
       <label className="secondary upload-label"><ImagePlus size={16}/> Upload photo<input type="file" accept="image/*" onChange={chooseFile}/></label>
       <button className="secondary" onClick={() => { setError(''); setCamera(true) }}><Camera size={16}/> Open camera</button>

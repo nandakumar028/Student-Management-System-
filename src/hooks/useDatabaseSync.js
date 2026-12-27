@@ -24,7 +24,7 @@ function comparable(data) {
     year: s.year ?? null, status: s.status || 'Unspecified',
     marks: s.marks ?? [], attendance: s.attendance ?? [],
     attendancePercent: s.attendancePercent ?? null,
-    assessmentBreakdown: s.assessmentBreakdown ?? [],
+    assessmentBreakdown: s.assessmentBreakdown ?? [], profileDetails: s.profileDetails ?? {},
   })).sort((a, b) => a.id.localeCompare(b.id))
   return JSON.stringify(stable({ students, scale: data.scale?.length ? data.scale : defaultScale,
     notes: data.notes ?? [], source: data.source ?? null }))
@@ -42,12 +42,13 @@ async function request(path, body) {
   const response = await fetch('/api/database/' + path, body === undefined
     ? undefined
     : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-  const payload = await response.json()
+  if (response.status === 413) throw Object.assign(new Error('The workspace exceeds the hosting request size limit. Save a smaller workspace or use a host that accepts larger requests.'), { status: 413 })
+  const payload = await response.json().catch(() => ({ error: 'The database service returned an unexpected response.' }))
   if (!response.ok) throw Object.assign(new Error(payload.error || 'Database request failed.'), { status: response.status })
   return payload
 }
 
-export function useDatabaseSync(data, setData) {
+export function useDatabaseSync(data, setData, bundledBaseline = null) {
   const [configured, setConfigured] = useState(false)
   const [phase, setPhase] = useState('checking')
   const [message, setMessage] = useState('')
@@ -137,7 +138,7 @@ export function useDatabaseSync(data, setData) {
         const status = await request('status')
         if (cancelled) return
         setConfigured(status.configured)
-        setPhase('idle')
+        setPhase(status.configured ? 'connecting' : 'idle')
         let last = null
         try { last = localStorage.getItem('academic-db-synced') } catch { /* Storage may be unavailable. */ }
         if (status.configured) {
@@ -146,7 +147,8 @@ export function useDatabaseSync(data, setData) {
           const local = latest.current
           const unchanged = digest(local) === initialDigest.current
           const same = remote.data && comparable(local) === comparable(remote.data)
-          if (remote.data && (same || (unchanged && (last === digest(local) || !hadLocalWorkspace.current)))) {
+          const pristineBundle = bundledBaseline && comparable(local) === comparable(bundledBaseline)
+          if (remote.data && (same || (unchanged && (last === digest(local) || !hadLocalWorkspace.current || pristineBundle)))) {
             acceptRemote(remote)
           } else {
             setCandidate(remote)
@@ -154,8 +156,8 @@ export function useDatabaseSync(data, setData) {
             if (remote.data) setMessage('Local and Supabase records differ. Review before syncing.')
           }
         }
-      } catch {
-        if (!cancelled) { setPhase('error'); setMessage('Database service is unavailable. Start the local backend.') }
+      } catch (error) {
+        if (!cancelled) { setPhase('error'); setMessage(error.message || 'Database service is unavailable. Start the local backend.') }
       }
     }
     initialize()

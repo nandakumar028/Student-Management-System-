@@ -1,32 +1,36 @@
+import bcaStudents from 'virtual:student-baseline'
 import { useEffect, useMemo, useState } from 'react'
-import { Activity, ArrowDownToLine, BookOpen, CalendarDays, Camera, ChevronRight, Database, FileText, GraduationCap, LayoutDashboard, PanelLeft, Pencil, Plus, Search, Trash2, Users } from 'lucide-react'
+import { Activity, ArrowDownToLine, BookOpen, CalendarDays, ChevronRight, Database, FileText, GraduationCap, LayoutDashboard, PanelLeft, Pencil, Plus, Search, Trash2, Users } from 'lucide-react'
 import Modal from './components/Modal.jsx'
 import StudentForm from './components/StudentForm.jsx'
 import RecordForm from './components/RecordForm.jsx'
 import StudentList from './components/StudentList.jsx'
-import ImageScanner from './components/ImageScanner.jsx'
 import NoteForm from './components/NoteForm.jsx'
 import Overview from './pages/Overview.jsx'
 import Records from './pages/Records.jsx'
 import Calculator from './pages/Calculator.jsx'
 import MarksResults from './pages/MarksResults.jsx'
 import DatabasePanel from './pages/DatabasePanel.jsx'
+import StudentProfile from './pages/StudentProfile.jsx'
 import { useDatabaseSync } from './hooks/useDatabaseSync.js'
-import { blankStudent, attendanceRate, cgpa, defaultScale, format, loadData, makeDemo, studentAverage, uid } from './lib/academic.js'
+import { defaultScale, loadData, makeDemo } from './lib/academic.js'
 import { searchAttendance, searchDirectory, searchMarks, searchNotes } from './utils/moduleSearch.js'
 import { marksStudentFromHash } from './utils/marksOrder.js'
 
-const bcaFiles = import.meta.glob('./data/bca-students.json', { eager: true, import: 'default' })
-const bcaStudents = Object.values(bcaFiles)[0] ?? []
 
-const links = [
-  ['Overview', LayoutDashboard], ['Students', Users], ['Marks & Results', BookOpen],
-  ['Attendance', CalendarDays], ['CGPA Calculator', Activity], ['Notes', FileText], ['Database', Database],
+
+const navigation = [
+  { title: 'Overview', links: [['Overview', LayoutDashboard]] },
+  { title: 'Academic records', links: [
+    ['Students', Users], ['Marks & Results', BookOpen], ['Attendance', CalendarDays],
+  ] },
+  { title: 'Academic tools', links: [['CGPA Calculator', Activity], ['Notes', FileText]] },
+  { title: 'System', links: [['Database', Database]] },
 ]
 
 export default function App() {
   const [data, setData] = useState(() => loadData(bcaStudents))
-  const database = useDatabaseSync(data, setData)
+  const database = useDatabaseSync(data, setData, bcaStudents.length ? { students: bcaStudents, scale: defaultScale, source: 'BCA' } : null)
   const [page, setPage] = useState(() => window.location.hash.startsWith('#/marks') ? 'Marks & Results' : 'Overview')
   const [marksStudent, setMarksStudent] = useState(() => marksStudentFromHash(window.location.hash))
   const [searches, setSearches] = useState({})
@@ -76,24 +80,6 @@ export default function App() {
     window.location.hash = '/marks'
     window.scrollTo(0, 0)
   }
-  function handleExtract(task, result) {
-    const matched = data.students.find(s => s.id.toLowerCase() === (result.registration_number ?? '').trim().toLowerCase())
-    if (task === 'student') {
-      setModal({ type: 'student', initial: { ...blankStudent(), id: result.registration_number ?? '', name: result.name ?? '',
-        email: result.email ?? '', course: result.course ?? '', year: result.year >= 1 && result.year <= 6 ? result.year : null, status: 'Unspecified' } })
-    } else if (task === 'mark' || task === 'attendance') {
-      const code = ['RA', 'AAA'].includes(result.result_code?.toUpperCase()) ? result.result_code.toUpperCase() : ''
-      const initial = task === 'mark'
-        ? { id: uid(), subject: result.subject ?? '', semester: result.semester >= 1 && result.semester <= 8 ? result.semester : '',
-            score: result.score != null && result.score >= 0 && result.score <= 100 ? result.score : '', result: code,
-            credits: result.credits > 0 && result.credits <= 100 ? result.credits : '' }
-        : { id: uid(), date: /^\d{4}-\d{2}-\d{2}$/.test(result.date ?? '') ? result.date : '', present: result.present }
-      setModal({ type: 'record', kind: task, selected: matched?.id ?? '', initial })
-    } else {
-      setModal({ type: 'note', initial: { title: result.title ?? '', details: result.details ?? [] } })
-    }
-    setNotice('Review the extracted fields before saving.')
-  }
   function saveNote(note) {
     setData(d => ({ ...d, notes: [...(d.notes ?? []).filter(n => n.id !== note.id), note] }))
     close(); setNotice('Note saved.')
@@ -125,31 +111,38 @@ export default function App() {
   }
   const listProps = { onOpen: id => { setProfile(id); setPage('Students') }, onEdit: student => setModal({ type: 'student', student }), onDelete: removeStudent }
   const current = data.students.find(s => s.id === profile)
+  const loadingRecords = ['checking', 'connecting'].includes(database.phase) && data.students.length === 0
   const storageTarget = ['connected', 'saving'].includes(database.phase) ? 'Supabase and this browser' : 'this browser'
   return <div className={'shell ' + (collapsed ? 'collapsed' : '')}>
     {menu && <button className="backdrop" onClick={() => setMenu(false)} aria-label="Close navigation"/>}
-    <aside className={'sidebar ' + (menu ? 'open' : '')}><div className="brand"><span><GraduationCap size={22}/></span><div className="brand-text">Academic Hub<small>BCA workspace</small></div></div>
-      <div className="nav-label">Workspace</div><nav>{links.map(([name, Icon]) => <button key={name} title={name} aria-label={name} aria-current={page === name ? 'page' : undefined} className={page === name ? 'nav active' : 'nav'} onClick={() => go(name)}><Icon size={18}/><span>{name === 'Overview' ? 'Dashboard' : name}</span></button>)}</nav>
-      <div className="side-bottom"><details className="workspace-tools"><summary>Workspace data</summary><div className="data-tools">
+    <aside className={'sidebar ' + (menu ? 'open' : '')}><div className="brand"><span><GraduationCap size={22}/></span><div className="brand-text">Academic Information System<small>College management</small></div></div>
+      <nav className="module-nav" aria-label="Academic modules">{navigation.map(group => <div className="nav-group" key={group.title}>
+        <div className="nav-label">{group.title}</div>
+        {group.links.map(([name, Icon]) => <button key={name} title={name} aria-label={name}
+          aria-current={page === name ? 'page' : undefined} className={page === name ? 'nav active' : 'nav'}
+          onClick={() => go(name)}><Icon size={18}/><span>{name === 'Overview' ? 'Dashboard' : name}</span></button>)}
+      </div>)}</nav>
+      <div className="side-bottom"><details className="workspace-tools"><summary>Data management</summary><div className="data-tools">
         <button className="nav" onClick={exportData}><ArrowDownToLine size={17}/><span>Export records</span></button>
         {bcaStudents.length > 0 && <button className="nav" onClick={() => setModal({ type: 'confirm', text: 'Replace records in ' + storageTarget + ' with the imported BCA dataset?', action: () => setData({ students: bcaStudents, scale: defaultScale, source: 'BCA' }) })}><BookOpen size={17}/><span>Load BCA dataset</span></button>}
         <button className="nav" onClick={() => setModal({ type: 'confirm', text: 'Replace records in ' + storageTarget + ' with the sample dataset?', action: () => setData({ students: makeDemo(), scale: defaultScale }) })}><Activity size={17}/><span>Restore sample data</span></button>
         <button className="nav" onClick={() => setModal({ type: 'confirm', text: 'Remove all students and their records from ' + storageTarget + '?', action: () => setData(d => ({ ...d, students: [] })) })}><Trash2 size={17}/><span>Clear records</span></button></div>
-        </details><div className="workspace-card"><div className="workspace-avatar">AH</div><div className="workspace-text"><b>Academic Hub</b><small>{['connected', 'saving'].includes(database.phase) ? 'Supabase connected' : 'Local workspace'}</small></div></div>
+        </details><div className="workspace-card"><div className="workspace-avatar">AIS</div><div className="workspace-text"><b>Academic Information System</b><small>{['connected', 'saving'].includes(database.phase) ? 'Supabase connected' : 'Local data'}</small></div></div>
       </div>
     </aside>
     <main><header className="topbar"><div className="crumb">
       <button className="icon-btn sidebar-trigger" onClick={() => { if (window.matchMedia('(max-width: 850px)').matches) setMenu(true); else setCollapsed(v => !v) }} aria-label="Toggle sidebar"><PanelLeft size={19}/></button>
-      <i className="header-separator"/><span>Academic Hub</span><ChevronRight size={14}/><b>{page === 'Overview' ? 'Dashboard' : page}</b></div>
-      <div className="top-actions"><button className="secondary scan-trigger" onClick={() => setModal({ type: 'scan' })}><Camera size={16}/> Scan image</button></div></header>
+      <i className="header-separator"/><span>Academic Information System</span><ChevronRight size={14}/><b>{page === 'Overview' ? 'Dashboard' : page}</b></div>
+      </header>
       <div className={'content ' + (page === 'Overview' ? 'overview-content' : '')}>
-        <div className="page-head"><div><div className="eyebrow">ACADEMIC WORKSPACE</div><h1>{page === 'Marks & Results' && marksStudent ? 'Student marks' : current && page === 'Students' ? 'Student profile' : page === 'Overview' ? 'Dashboard' : page}</h1>
+        <div className="page-head"><div><div className="eyebrow">ACADEMIC INFORMATION SYSTEM</div><h1>{page === 'Marks & Results' && marksStudent ? 'Student marks' : current && page === 'Students' ? 'Student profile' : page === 'Overview' ? 'Dashboard' : page}</h1>
           <p>{({ Overview: 'Monitor student performance and academic activity in one place.', Students: 'Manage student information and profiles.', 'Marks & Results': 'Manage semester-wise subject results.', Attendance: 'Track daily student attendance.', 'CGPA Calculator': 'Calculate CGPA using your grading scale.', Notes: 'Manage notes and information extracted from documents.', Database: 'Connect and sync the dashboard with your Supabase project.' })[page]}</p></div>
           {page === 'Overview' && <div className="heading-actions">
             <button className="secondary" onClick={exportData}><ArrowDownToLine size={16}/> Export</button>
             <button className="primary" onClick={() => setModal({ type: 'student' })}><Plus size={17}/> Add student</button>
           </div>}
           {page === 'Students' && !current && <button className="primary" onClick={() => setModal({ type: 'student' })}><Plus size={17}/> Add student</button>}</div>
+        {loadingRecords ? <div className="panel padded" role="status"><h2>Loading academic records</h2><p className="muted">Connecting to Supabase...</p></div> : <>
         {searchLabels[page] && !(page === 'Students' && current) && <div className="module-search">
           <label className="search"><Search size={16}/><input
             placeholder={searchLabels[page] + '...'} aria-label={searchLabels[page]} value={search}
@@ -157,16 +150,14 @@ export default function App() {
           {search && <button className="secondary" onClick={() => setSearches(previous => ({ ...previous, [page]: '' }))}>Clear</button>}
         </div>}
         {data.source === 'BCA' && page !== 'Overview' && <p className="data-note">BCA workbook data · Marks Summary supplies displayed scores. UE, IA and sheet totals are shown separately. Some totals differ from the summary. Attendance and credits were not supplied.</p>}
+        {page !== 'Database' && ['review', 'conflict', 'error'].includes(database.phase) &&
+          <div className="sync-notice" role="status"><span>{database.message || 'Supabase sync is paused.'}</span>
+            <button className="secondary" onClick={() => go('Database')}>Review connection</button></div>}
         {storageError && <p className="error">Browser storage is unavailable. Changes will last only until this page closes.</p>}
         {page === 'Overview' && <Overview students={data.students} visible={visible} scale={data.scale} listProps={listProps} go={go}/>}
-        {page === 'Students' && (current ? <section className="panel padded"><button className="secondary" onClick={() => setProfile(null)}>Back to students</button><h2>{current.name}</h2>
-          <div className="details">{[['Roll number', current.id], ['Course', current.course], ['Year', current.year ?? '—'], ['Email', current.email || '—'], ['Status', current.status], ['Average marks', format(studentAverage(current))], ['Attendance', format(attendanceRate(current))], ['CGPA', format(cgpa(current, data.scale), ' / 10')]].map(([k,v]) => <div key={k}><small>{k}</small><b>{v}</b></div>)}</div>
-          <div className="heading-actions"><button className="primary" onClick={() => setModal({ type: 'student', student: current })}><Pencil size={15}/> Edit profile</button><button className="secondary" onClick={() => openMarks(current.id)}><BookOpen size={15}/> View marks</button></div></section> :
+        {page === 'Students' && (current ? <StudentProfile student={current}
+          onBack={() => setProfile(null)} onEdit={() => setModal({ type: 'student', student: current })}/> :
           <section className="panel"><div className="panel-head"><div><h2>Student directory</h2><p>{visible.length} students</p></div></div><StudentList students={visible} {...listProps}/></section>)}
-        {page === 'Students' && current && ['mark', 'attendance'].map(recordKind => <Records key={recordKind} kind={recordKind} students={[current]}
-          onAdd={() => setModal({ type: 'record', kind: recordKind, student: current })}
-          onEdit={(student, record) => setModal({ type: 'record', kind: recordKind, student, record })}
-          onDelete={(student, record) => removeRecord(recordKind, student, record)}/>)}
         {page === 'Marks & Results' && <MarksResults students={data.students} visible={visible} selectedId={marksStudent} search={search}
           onOpen={openMarks} onBack={backToMarks}
           onAdd={student => setModal({ type: 'record', kind: 'mark', student })}
@@ -176,7 +167,7 @@ export default function App() {
           onAdd={() => setModal({ type: 'record', kind: 'attendance' })} onEdit={(student, record) => setModal({ type: 'record', kind: 'attendance', student, record })}
           onDelete={(student, record) => removeRecord('attendance', student, record)}/>}
         {page === 'Database' && <DatabasePanel sync={database} studentCount={data.students.length}/>}
-        {page === 'Notes' && <section className="panel"><div className="panel-head"><div><h2>Workspace notes</h2><p>{notes.length} notes</p></div>
+        {page === 'Notes' && <section className="panel"><div className="panel-head"><div><h2>Academic notes</h2><p>{notes.length} notes</p></div>
           <button className="primary" onClick={() => setModal({ type: 'note' })}><Plus size={16}/> Add note</button></div>
           <div className="notes-grid">{notes.map(note => <article className="note-card" key={note.id}>
             <div className="panel-head"><h2>{note.title}</h2><div className="row-actions">
@@ -185,11 +176,11 @@ export default function App() {
             <dl>{note.details.map((field, i) => <div key={i}><dt>{field.label}</dt><dd>{field.value}</dd></div>)}</dl>
           </article>)}</div>{!notes.length && <p className="empty">{search ? 'No matching notes.' : 'No notes yet. Add one manually or scan a document.'}</p>}</section>}
         {page === 'CGPA Calculator' && <Calculator students={visible} scale={data.scale} onScale={scale => setData(d => ({ ...d, scale }))}/>}
+        </>}
       </div>
     </main>
     {modal?.type === 'student' && <Modal title={modal.student ? 'Edit student' : 'Add student'} onClose={close}><StudentForm student={modal.student} initial={modal.initial} students={data.students} onSave={saveStudent} onClose={close}/></Modal>}
-    {modal?.type === 'record' && <Modal title={(modal.record ? 'Edit ' : 'Add ') + (modal.kind === 'mark' ? 'marks' : 'attendance')} onClose={close}><RecordForm kind={modal.kind} record={modal.record} initial={modal.initial} selected={modal.selected ?? modal.student?.id} students={data.students} onSave={saveRecord} onClose={close}/></Modal>}
-    {modal?.type === 'scan' && <Modal title="Scan a document" onClose={close}><ImageScanner onExtract={handleExtract} onClose={close}/></Modal>}
+    {modal?.type === 'record' && <Modal title={(modal.record ? 'Edit ' : 'Add ') + (modal.kind === 'mark' ? 'marks' : 'attendance')} onClose={close}><RecordForm databaseConnected={['connected', 'saving'].includes(database.phase)} kind={modal.kind} record={modal.record} initial={modal.initial} selected={modal.selected ?? modal.student?.id} students={data.students} onSave={saveRecord} onClose={close}/></Modal>}
     {modal?.type === 'note' && <Modal title={modal.note ? 'Edit note' : 'Add note'} onClose={close}><NoteForm note={modal.note} initial={modal.initial} onSave={saveNote} onClose={close}/></Modal>}
     {modal?.type === 'confirm' && <Modal title="Confirm action" onClose={close}><p>{modal.text}</p><div className="actions"><button className="secondary" onClick={close}>Cancel</button><button className="danger" onClick={() => { modal.action(); close(); setNotice('Action completed.') }}>Confirm</button></div></Modal>}
     {notice && <div className="toast" role="status">{notice}</div>}

@@ -1,4 +1,4 @@
-# Academic Hub
+# Academic Information System
 
 A responsive student management dashboard built with React, Vite, Tailwind CSS, Recharts and Lucide.
 
@@ -49,7 +49,7 @@ python -m pip install openpyxl
 python tools/import_bca.py "path/to/BCA_Complete_Student_Data.xlsx" src/data/bca-students.json
 ```
 
-The generated JSON is excluded from version control. The Vite build includes it when present, so keep builds containing student records private. Without the local JSON the app uses fictional sample records. Restart the development server after regenerating the file.
+The generated JSON is excluded from version control. The development server loads it when present. Production builds exclude it. Without the local JSON the app uses fictional sample records. Restart the development server after regenerating the file.
 
 The default grading scale is illustrative. Configure it to match your institution before using CGPA results.
 
@@ -119,3 +119,37 @@ Run offline backend tests with
 ```
 
 Extraction may make mistakes. Check names, registration numbers, dates and marks before saving. The app does not identify people from faces.
+
+
+## Built application
+
+Install the backend requirements in the local Python environment, then build and run the single-origin application.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+npm run build
+npm run start:prod
+```
+
+Open http://127.0.0.1:8000. The built application serves the dashboard and API together. The production build excludes the optional local BCA workbook dataset and loads records from Supabase. Set the database connection and Deploy key in the host environment or local backend/.env. Apply both SQL migrations before using attendance photos.
+
+The application currently has no login or per-user access controls. Use this build for local verification until an appropriate access design is in place for college student data. Live AI extraction requires an available Deploy model and API key.
+
+Run offline tests with
+
+```powershell
+npm test
+.\.venv\Scripts\python.exe -m unittest discover -s backend -p "test_*.py"
+```
+
+## AWS Amplify Hosting
+
+Amplify Hosting builds the Vite frontend using `amplify.yml`. The Python API runs separately on AWS Lambda behind an HTTP API, using the AWS SAM template in `template.yaml`.
+
+1. From the project root, run `python tools/prepare_aws_lambda.py` to stage the backend files. With AWS SAM CLI and Docker installed, run `sam build --use-container`, then `sam deploy --guided` to deploy the API to your AWS account.
+2. The deployment output contains `ApiUrl`. Replace the example URL in `amplify/rewrite-rules.example.json` with that URL. Add the rule under the Amplify app's redirects and rewrites. The rule forwards `/api/` requests to the HTTP API.
+3. Connect the GitHub repository to Amplify Hosting and select the project root containing `amplify.yml`, `package.json` and `template.yaml`. Amplify builds the frontend into `dist`.
+4. The Lambda runtime reads `DATABASE_URL` or the `SUPABASE_DB_*` variables and optionally `DEPLOY_API_KEY` and `GLM_MODEL` from its environment. Local `.env` files are not included in the staged Lambda files.
+
+The app currently has no login or per-user access controls. Keep real student data disconnected from a public deployment until the college has an appropriate access design. The API Gateway HTTP API has a 30-second integration timeout, so slow AI requests may time out. Test database sync and photo retrieval through the Amplify rewrite in the deployed environment.
+

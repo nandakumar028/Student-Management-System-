@@ -39,7 +39,7 @@ export function loadData(bcaStudents = []) {
       return saved
     }
   } catch { /* Start with demo data if storage is unavailable or unreadable. */ }
-  return bcaStudents.length ? { students: bcaStudents, scale: defaultScale, source: 'BCA' } : { students: makeDemo(), scale: defaultScale }
+  return bcaStudents.length ? { students: bcaStudents, scale: defaultScale, source: 'BCA' } : { students: [], scale: defaultScale }
 }
 
 export const blankStudent = () => ({ id: '', name: '', email: '', course: '', year: 1, status: 'Active', marks: [], attendance: [] })
