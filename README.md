@@ -144,6 +144,14 @@ npm test
 .\.venv\Scripts\python.exe -m unittest discover -s backend -p "test_*.py"
 ```
 
+## Render alternative
+
+`render.yaml` defines a Python web service that builds and serves the React dashboard and Python API from the same origin. Connect the repository as a Render Blueprint, selecting the root containing `render.yaml`.
+
+Set `DATABASE_URL` in the Render service to the Supabase connection string for the intended environment. For AI extraction, also set `DEPLOY_API_KEY` and optionally `GLM_MODEL`. Leave the `VITE_*_API_BASE_URL` variables unset on Render so requests use the same origin.
+
+The current dashboard has no login or per-user access controls. Use a fictional test database for a public preview. Do not connect real student records to a public service until the college has an appropriate access design.
+
 ## AWS Amplify Hosting
 
 Amplify builds the Vite frontend. The SAM template in `template.yaml` defines separate Lambda functions for database and attendance requests and for Python AI requests. Both are routed through the HTTP API.

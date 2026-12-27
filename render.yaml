@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: academic-information-system
+    runtime: python
+    buildCommand: npm ci && npm run build && python -m pip install -r backend/requirements.txt
+    startCommand: HOST=0.0.0.0 python backend/serve.py
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.11
+      - key: DATABASE_URL
+        sync: false
