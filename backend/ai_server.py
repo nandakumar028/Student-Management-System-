@@ -127,7 +127,7 @@ def dispatch(method, path, body=b""):
         return result(413, {"error": "Request is too large."})
     if route in ("/api/database/connect", "/api/database/save"):
         if not database.configured():
-            return result(503, {"error": "Set the Supabase database password in backend/.env and restart."})
+            return result(503, {"error": "Set DATABASE_URL in the backend environment and restart or redeploy."})
         try:
             if route == "/api/database/connect":
                 return result(200, database.load_workspace())
@@ -141,6 +141,10 @@ def dispatch(method, path, body=b""):
             return result(400, {"error": "Invalid workspace data."})
         except database.psycopg.errors.UndefinedTable:
             return result(503, {"error": "Apply the dashboard migrations in Supabase first."})
+        except database.psycopg.OperationalError as exc:
+            if "could not translate host" in str(exc).lower():
+                return result(503, {"error": "The Supabase hostname could not be resolved. Copy the current connection string from Supabase Connect."})
+            return result(503, {"error": "The backend could not connect to Supabase. Check the database connection string and availability."})
         except Exception:
             return result(503, {"error": "Could not connect to the Supabase workspace."})
     if route == "/api/attendance/photo":

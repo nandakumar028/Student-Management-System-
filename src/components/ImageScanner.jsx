@@ -45,13 +45,18 @@ export default function ImageScanner({ onExtract, onClose, fixedTask }) {
   const [consent, setConsent] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [configured, setConfigured] = useState(null)
+  const [service, setService] = useState('checking')
   const video = useRef(null)
   const stream = useRef(null)
   useEffect(() => {
     let live = true
-    fetch('/api/ai/status').then(r => r.json()).then(s => { if (live) setConfigured(s.configured) })
-      .catch(() => { if (live) setConfigured(false) })
+    fetch('/api/ai/status').then(r => {
+      if (!r.ok) throw new Error('AI service unavailable')
+      return r.json()
+    }).then(s => {
+      if (typeof s.configured !== 'boolean') throw new Error('Invalid AI status')
+      if (live) setService(s.configured ? 'ready' : 'missing-key')
+    }).catch(() => { if (live) setService('unavailable') })
     return () => { live = false }
   }, [])
   useEffect(() => {
@@ -101,7 +106,7 @@ export default function ImageScanner({ onExtract, onClose, fixedTask }) {
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || 'Image extraction failed.')
       onExtract(task, result.data)
-    } catch (e) { setError(e.message.includes('JSON') || e.message === 'Failed to fetch' ? 'Start the local AI server and try again.' : e.message) }
+    } catch (e) { setError(e.message.includes('JSON') || e.message === 'Failed to fetch' ? 'The AI service could not be reached. Check the backend and try again.' : e.message) }
     finally { setBusy(false) }
   }
   return <div className="scanner">
@@ -115,10 +120,11 @@ export default function ImageScanner({ onExtract, onClose, fixedTask }) {
     </div>
     {camera && <div className="scan-preview"><video ref={video} autoPlay playsInline muted/><button className="primary" onClick={capture}><Camera size={16}/> Capture</button><button className="secondary" onClick={() => setCamera(false)}>Cancel camera</button></div>}
     {image && !camera && <div className="scan-preview"><img src={image} alt="Document selected for extraction"/><button className="icon-btn remove-image" aria-label="Remove photo" onClick={() => { setImage(''); setConsent(false) }}><X size={16}/></button></div>}
-    {configured === false && <p className="data-note">Deploy server is unavailable or has no Deploy API key. Configure backend/.env and start the AI server.</p>}
+    {service === 'unavailable' && <p className="data-note">The AI backend is unavailable. Run npm run dev locally, or check the deployed API.</p>}
+    {service === 'missing-key' && <p className="data-note">The Deploy API key is missing from the backend. Set DEPLOY_API_KEY in backend/.env locally or in the AWS Lambda environment.</p>}
     {image && <label className="consent"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)}/> I have permission to send this document to the Deploy API for extraction.</label>}
     {error && <p className="error" role="alert">{error}</p>}
     <div className="actions"><button className="secondary" onClick={onClose} disabled={busy}>Cancel</button>
-      <button className="primary" onClick={extract} disabled={!image || !consent || busy || camera}><ScanLine size={16}/>{busy ? 'Extracting...' : 'Extract with AI'}</button></div>
+      <button className="primary" onClick={extract} disabled={!image || !consent || busy || camera || service !== 'ready'}><ScanLine size={16}/>{busy ? 'Extracting...' : 'Extract with AI'}</button></div>
   </div>
 }

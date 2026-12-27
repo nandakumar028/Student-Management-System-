@@ -39,11 +39,19 @@ function normalize(data) {
 }
 
 async function request(path, body) {
-  const response = await fetch('/api/database/' + path, body === undefined
-    ? undefined
-    : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  let response
+  try {
+    response = await fetch('/api/database/' + path, body === undefined
+      ? undefined
+      : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  } catch {
+    throw new Error('The database API is unreachable. Check the backend connection.')
+  }
   if (response.status === 413) throw Object.assign(new Error('The workspace exceeds the hosting request size limit. Save a smaller workspace or use a host that accepts larger requests.'), { status: 413 })
-  const payload = await response.json().catch(() => ({ error: 'The database service returned an unexpected response.' }))
+  const payload = await response.json().catch(() => {
+    throw new Error('The database API did not return JSON. Check the hosting API route or rewrite.')
+  })
+  if (path === 'status' && typeof payload?.configured !== 'boolean') throw new Error('The database API returned an invalid status.')
   if (!response.ok) throw Object.assign(new Error(payload.error || 'Database request failed.'), { status: response.status })
   return payload
 }

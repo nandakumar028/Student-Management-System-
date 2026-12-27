@@ -4,7 +4,7 @@ A responsive student management dashboard built with React, Vite, Tailwind CSS, 
 
 ## Run locally
 
-Install Node.js and npm, then run these commands from this directory.
+Install Node.js and npm, and create the Python environment as shown below. Run these commands from this directory.
 
 ```sh
 npm ci
@@ -12,6 +12,8 @@ npm run dev
 ```
 
 Open the URL printed by Vite.
+
+`npm run dev` starts both the Python API and the frontend. The `dev:frontend` script starts only the frontend for cases where the API is already running.
 
 ```sh
 npm run build

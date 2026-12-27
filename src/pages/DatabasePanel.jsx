@@ -12,7 +12,7 @@ export default function DatabasePanel({ sync, studentCount }) {
   }
   return <section className="panel padded db-panel">
     <div className="panel-head"><div><h2><Database size={17}/> Supabase database</h2><p>{labels[phase]}</p></div></div>
-    {!configured && phase !== 'checking' && <p className="muted">Set SUPABASE_DB_PASSWORD in backend/.env, apply the included migration in Supabase, and restart the local backend.</p>}
+    {!configured && phase === 'idle' && <p className="muted">Set DATABASE_URL in the backend environment, then restart or redeploy the backend.</p>}
     {message && <p className="data-note" role="status">{message}</p>}
     {phase === 'review' && <div className="db-choice">
       <p>Supabase contains {candidate?.data?.students?.length ?? 0} students. Loading replaces the browser records. Merging keeps database-only students and notes, and uses local values for matching records.</p>
